@@ -17,6 +17,12 @@ Package `elcreator/adataforseo`, Evolution CMS 3.5+, PHP 8.3+, GPL-3.0-or-later.
 [evo-ui](https://github.com/evolution-cms/evo-ui) the module page lives in evo-ui's shell and follows the
 manager's light/dark theme, with Tabler icons; on 3.5 it is a standalone page with the manager's Font Awesome.
 
+## See it in action
+
+[!["Do this now" cards](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/02-do-this-now-cards.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/02-do-this-now-cards.mp4)
+
+More: [all 26 demo clips](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/README.md)
+
 ## Install
 
 From the manager (Extras) or the command line of the site:
@@ -72,6 +78,10 @@ generated `core/custom/adataforseo.secret`), masked in every response, never
 logged and never put in queue payloads. `DATAFORSEO_LOGIN` / `DATAFORSEO_PASSWORD`
 in the environment also work.
 
+[!["Try DataForSeo for free" sign-up button](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/19-try-dataforseo-signup.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/19-try-dataforseo-signup.mp4)
+
+[![The first-run wizard on demo data](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/01-wizard-demo-data.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/01-wizard-demo-data.mp4)
+
 ## Two ways to pay
 
 - **Your own DataForSEO account** (above): everything is available, priced in US dollars.
@@ -88,6 +98,8 @@ shows the price, the second writes three variants from the page's own data (its 
 next to it). The gateway rejects a variant that states a figure or name the page does not have. **Use this** only fills the
 field; nothing is saved until you click Apply. It is paid in euros from the ai.artur.work key, whichever way the site
 pays for its analytics (about €0.001 per page).
+
+[![Account: data source and billing](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/21-account-keys-and-billing.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/21-account-keys-and-billing.mp4)
 
 ## Money rules
 
@@ -107,6 +119,12 @@ pays for its analytics (about €0.001 per page).
 - Repeated questions are answered from the cache (SERP 7 days, keyword data 30
   days), free.
 
+[![API explorer with a price preview](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/11-api-explorer-price-preview.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/11-api-explorer-price-preview.mp4)
+
+[![Approval gate](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/12-approval-gate.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/12-approval-gate.mp4)
+
+[![Budgets and the ledger](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/13-budgets-and-ledger.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/13-budgets-and-ledger.mp4)
+
 ## What it checks
 
 | Check | What you get |
@@ -122,6 +140,12 @@ Labs covers ~90 countries and only their local language; other languages
 automatically go through Google Ads data. Places are matched in every spelling
 you give (`Praha: en=Prague, uk=Прага`); the vocabulary of the vertical lives in
 `config/lexicon/real_estate.php`.
+
+[![Index coverage](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/03-index-coverage.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/03-index-coverage.mp4)
+
+[![Keyword demand and the page matrix](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/06-keyword-demand-page-matrix.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/06-keyword-demand-page-matrix.mp4)
+
+[![Difficulty from the real top 10](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/07-difficulty-serp-top10.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/07-difficulty-serp-top10.mp4)
 
 ## sSeo, sLang, sMultisite
 
@@ -139,6 +163,12 @@ the block sits under sSeo's own title and description in every language tab.
 also **Suggest with AI**). Saving the document stores it, books it in the
 module's history like Apply does, so it can be undone, and closes the finding.
 
+[![One-click title fix through sSeo](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/26-sseo-apply-title-fix.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/26-sseo-apply-title-fix.mp4)
+
+[![A 404 becomes a 301 in sSeo](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/28-sseo-404-redirect-written.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/28-sseo-404-redirect-written.mp4)
+
+[!["Use this" under sSeo fields on the document form](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/29-sseo-use-this-on-document.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/29-sseo-use-this-on-document.mp4)
+
 ## Configuration
 
 `config/aDataForSeo.php`, merged under `cms.settings.aDataForSeo`; override in
@@ -146,6 +176,8 @@ module's history like Apply does, so it can be undone, and closes the finding.
 `api.cache_ttl`, `queue.driver`, `queue.pingback` (DataForSEO wakes waiting jobs
 via a signed public URL), `limits.*`, `budget.monthly_cap` (5.00),
 `budget.job_cap` (2.00), `budget.approve_above` (0.50), `research.weights`.
+
+[![Settings: AI suggestions, schedules, weights, mode](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/18-settings-ai-suggestions-mode.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/18-settings-ai-suggestions-mode.mp4)
 
 ## Commands
 
@@ -183,6 +215,21 @@ ci/demo.sh                                       # CMS + plugin + demo data in D
 ```
 
 See `ci/README.md` for the pipeline.
+
+## Demo clips
+
+- [Technical audit: title and description fixes](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/04-audit-title-description-fix.mp4)
+- [404 to redirect fix](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/05-404-redirect-fix.mp4)
+- [Rank tracking](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/08-rank-tracking.mp4)
+- [The dashboard widget](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/09-dashboard-widget.mp4)
+- [Competitors](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/10-competitors.mp4)
+- [CSV and XLSX export](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/14-export-csv-xlsx.mp4)
+- [Create a draft page](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/15-create-draft-page.mp4)
+- [Undo a change](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/16-undo-a-change.mp4)
+- [The "Search" tab on the document form](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/17-document-search-block.mp4)
+- [Ignore a finding and restore it](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/20-ignore-and-restore.mp4)
+- [The module in the Evolution 3.6 manager shell](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/25-evo-3-6-light-dark-theme.mp4)
+- [Undo puts the previous sSeo value back](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/27-sseo-undo-restores-value.mp4)
 
 ## License
 
