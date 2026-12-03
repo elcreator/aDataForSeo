@@ -21,7 +21,7 @@ manager's light/dark theme, with Tabler icons; on 3.5 it is a standalone page wi
 
 [!["Do this now" cards](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/02-do-this-now-cards.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/02-do-this-now-cards.mp4)
 
-More: [all 26 demo clips](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/README.md)
+More: [all 30 demo clips](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/README.md)
 
 ## Install
 
@@ -100,6 +100,10 @@ field; nothing is saved until you click Apply. It is paid in euros from the ai.a
 pays for its analytics (about €0.001 per page).
 
 [![Account: data source and billing](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/21-account-keys-and-billing.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/21-account-keys-and-billing.mp4)
+
+[![Paying from an ai.artur.work balance](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/23-ai-artur-work-balance-real-run.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/23-ai-artur-work-balance-real-run.mp4)
+
+[![Suggest with AI: three title variants](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/24-suggest-with-ai.webp)](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/24-suggest-with-ai.mp4)
 
 ## Money rules
 
@@ -230,6 +234,8 @@ See `ci/README.md` for the pipeline.
 - [Ignore a finding and restore it](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/20-ignore-and-restore.mp4)
 - [The module in the Evolution 3.6 manager shell](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/25-evo-3-6-light-dark-theme.mp4)
 - [Undo puts the previous sSeo value back](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/27-sseo-undo-restores-value.mp4)
+- [Your own DataForSEO account on a real site](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/22-own-dataforseo-account-real-run.mp4)
+- [DataForSEO's free sandbox](https://github.com/elcreator/videoassets/blob/main/aDataForSeo/30-dataforseo-sandbox.mp4)
 
 ## License
 
