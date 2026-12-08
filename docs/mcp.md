@@ -1,0 +1,19 @@
+# MCP
+
+With [eMCP](https://github.com/evolution-cms/emcp) installed, agents get
+`adataforseo.coverage`, `.audit`, `.matrix`, `.serp`, `.rankings` and `.estimate`,
+plus `.apply_fix`, `.create_draft`, `.start_job` and `.undo_change` behind eMCP's
+write gate, with exactly the permissions of the token's manager. Fix previews
+accept the same `fields` and `new_url` overrides as applying; estimates and job
+starts accept the same `options`. Drafts remain unpublished, undo refuses later
+edits, and jobs still obey budgets and the module's approval gate. Undo can delete
+drafts, so it also requires eMCP's destructive tools setting and scope.
+
+The [`adataforseo` skill](../skills/adataforseo/SKILL.md) guides agents through
+findings, fix previews, draft pages, job estimates and undo. Install it as a
+Claude Code plugin from the eMCP marketplace:
+
+```bash
+claude plugin marketplace add evolution-cms/evo-mcp
+claude plugin install adataforseo@evolution-cms
+```
