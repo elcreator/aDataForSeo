@@ -42,7 +42,7 @@ you give (`Praha: en=Prague, uk=Прага`); the vocabulary of the vertical liv
 ## Requirements
 
 - Evolution CMS 3.5.2+, PHP 8.3+ with curl, json, openssl and zlib
-- A CMS task worker and the scheduler (see [Background work](#background-work)), or sTask
+- The scheduler and a worker: the CMS task worker or sTask (see [Background work](#background-work))
 - A DataForSEO account, an ai.artur.work balance, or neither: demo data needs no account
 
 ## Install
