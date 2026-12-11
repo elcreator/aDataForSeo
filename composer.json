@@ -1,6 +1,6 @@
 {
   "name": "elcreator/adataforseo",
-  "description": "aDataForSeo — gets your Evolution CMS site found in search: DataForSEO index coverage, technical audit, keyword demand and rank tracking turned into ranked, one-click changes (sSeo fields, redirects, draft pages), run in the background within a budget.",
+  "description": "aDataForSeo helps Evolution CMS site owners get found in search by turning DataForSEO data into ranked, one-click changes to their own site.",
   "type": "evolutioncms-plugin",
   "keywords": ["evo", "evocms", "evolution", "evolution-cms", "seo", "dataforseo", "serp", "keywords", "rank-tracking", "audit"],
   "license": "GPL-3.0-or-later",
