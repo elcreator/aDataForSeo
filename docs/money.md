@@ -15,3 +15,11 @@
   written to the event log.
 - Repeated questions are answered from the cache (SERP 7 days, keyword data 30
   days), free.
+
+## See it in action
+
+[![API explorer with a price preview](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/11-api-explorer-price-preview.webp)](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/11-api-explorer-price-preview.mp4)
+
+[![Approval gate](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/12-approval-gate.webp)](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/12-approval-gate.mp4)
+
+[![Budgets and the ledger](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/13-budgets-and-ledger.webp)](https://raw.githubusercontent.com/elcreator/videoassets/main/aDataForSeo/13-budgets-and-ledger.mp4)
