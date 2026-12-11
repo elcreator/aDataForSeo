@@ -1,6 +1,7 @@
 # aDataForSeo
 
-Gets the Evolution CMS site it is installed on found in search. It reads
+aDataForSeo helps Evolution CMS site owners get found in search by turning
+DataForSEO data into ranked, one-click changes to their own site. It reads
 [DataForSEO](https://try.dataforseo.com/aDataForSeo) (Ad) — index coverage, a technical audit,
 keyword demand, SERPs, rankings — and turns it into a short list of concrete
 changes to **this** site, ranked by expected effect, each applied with one
