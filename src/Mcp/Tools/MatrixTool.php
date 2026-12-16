@@ -31,6 +31,7 @@ class MatrixTool extends Tool
             'lang' => $schema->string()->description('Target language code, for example cs. Omit for all languages.'),
             'tier' => $schema->string()->description('Priority tier P1, P2 or P3. Omit to include all tiers and unscored targets.'),
             'status' => $schema->string()->description('Page status: exists, not_indexed, missing or needs_locale. Omit for all statuses.'),
+            'site' => $this->site($schema),
         ];
     }
 

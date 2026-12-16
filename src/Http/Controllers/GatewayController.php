@@ -91,7 +91,7 @@ class GatewayController extends Controller
         }
 
         $pkce = Connect::pkce();
-        $_SESSION[self::SESSION_KEY] = ['verifier' => $pkce['verifier'], 'state' => $pkce['state'], 'scope' => $scope, 'at' => time()];
+        $_SESSION[self::SESSION_KEY] = ['verifier' => $pkce['verifier'], 'state' => $pkce['state'], 'scope' => $scope, 'site' => (string) $request->query('site', ''), 'at' => time()];
 
         return new RedirectResponse(Connect::authorizeUrl(Connect::siteOrigin(), $this->callbackUrl(), $pkce['state'], $pkce['challenge']));
     }
@@ -113,6 +113,7 @@ class GatewayController extends Controller
         }
 
         $scope = (string) $pending['scope'] === 'site' ? 'site' : 'user';
+        $this->site = (string) ($pending['site'] ?? '');
 
         // The session outlives the click: the permission is checked again now.
         if (!$this->mayConnect($scope)) {

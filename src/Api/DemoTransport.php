@@ -4,6 +4,7 @@ namespace Elcreator\aDataForSeo\Api;
 
 use Elcreator\aDataForSeo\Analysis\Research\Lexicon;
 use Elcreator\aDataForSeo\Analysis\Research\Text;
+use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Services\Projects;
 use Elcreator\aDataForSeo\Support\Config;
 use Elcreator\aDataForSeo\Support\UrlMap;
@@ -25,6 +26,8 @@ use Throwable;
  */
 final class DemoTransport implements Transport
 {
+    private static ?Project $project = null;
+
     /** A snapshot of `appendix/user_data` prices (docs/DESIGN.md appendix), dollars. */
     public const PRICES = [
         'serp' => ['google' => ['organic' => [
@@ -202,7 +205,7 @@ final class DemoTransport implements Transport
         $urls = [];
 
         try {
-            foreach (UrlMap::for(Projects::current())->urls() as $entry) {
+            foreach (UrlMap::for(self::project())->urls() as $entry) {
                 $urls[] = $entry['url'];
             }
         } catch (Throwable) {
@@ -230,7 +233,7 @@ final class DemoTransport implements Transport
         $project = null;
 
         try {
-            $project = Projects::current();
+            $project = self::project();
         } catch (Throwable) {
         }
 
@@ -486,16 +489,27 @@ final class DemoTransport implements Transport
     private function sitePages(): array
     {
         try {
-            return array_values(array_unique(array_map(static fn ($e) => $e['url'], UrlMap::for(Projects::current())->urls())));
+            return array_values(array_unique(array_map(static fn ($e) => $e['url'], UrlMap::for(self::project())->urls())));
         } catch (Throwable) {
             return ['https://' . self::host() . '/'];
         }
     }
 
+    /** The site the invented answers are about; a request alone does not say which. */
+    public static function answerFor(?Project $project): void
+    {
+        self::$project = $project;
+    }
+
+    private static function project(): Project
+    {
+        return self::$project ?? Projects::current();
+    }
+
     private static function host(): string
     {
         try {
-            return Projects::current()->host();
+            return self::project()->host();
         } catch (Throwable) {
             return 'example.com';
         }

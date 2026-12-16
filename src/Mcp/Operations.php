@@ -3,6 +3,7 @@
 namespace Elcreator\aDataForSeo\Mcp;
 
 use Elcreator\aDataForSeo\Models\Job;
+use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Services\Actor;
 use Elcreator\aDataForSeo\Services\Cards;
 use Elcreator\aDataForSeo\Services\Fixes;
@@ -21,7 +22,7 @@ final class Operations
     public static function coverage(Actor $actor, array $args = []): array
     {
         $actor->authorize();
-        $project = Projects::current();
+        $project = self::site($args);
         $job = Job::query()->where('project_id', $project->getKey())->where('kind', 'coverage')->where('status', Job::DONE)->orderByDesc('finished_at')->first();
 
         return [
@@ -33,7 +34,7 @@ final class Operations
     public static function audit(Actor $actor, array $args = []): array
     {
         $actor->authorize();
-        $project = Projects::find();
+        $project = self::existing($args);
 
         return ['cards' => $project === null ? [] : Cards::for($project)];
     }
@@ -42,20 +43,20 @@ final class Operations
     {
         $actor->authorize();
 
-        return Reports::matrix(Projects::find(), array_intersect_key($args, array_flip(['country', 'lang', 'tier', 'status'])));
+        return Reports::matrix(self::existing($args), array_intersect_key($args, array_flip(['country', 'lang', 'tier', 'status'])));
     }
 
     public static function rankings(Actor $actor, array $args = []): array
     {
         $actor->authorize();
 
-        return Reports::rankings(Projects::find());
+        return Reports::rankings(self::existing($args));
     }
 
     public static function serp(Actor $actor, array $args = []): array
     {
         $actor->authorize();
-        $project = Projects::find();
+        $project = self::existing($args);
         $target = (new Fixes($actor))->target($project, (int) ($args['target'] ?? 0));
 
         return ['target' => Reports::presentTarget($target)];
@@ -63,7 +64,7 @@ final class Operations
 
     public static function estimate(Actor $actor, array $args = []): array
     {
-        $result = (new Jobs())->estimate((string) ($args['kind'] ?? ''), Projects::current(), (array) ($args['options'] ?? []), $actor);
+        $result = (new Jobs())->estimate((string) ($args['kind'] ?? ''), self::site($args), (array) ($args['options'] ?? []), $actor);
 
         return ['estimate' => $result['estimate']->toArray(), 'steps' => $result['steps']];
     }
@@ -73,7 +74,7 @@ final class Operations
     {
         $actor->authorize();
         $fixes = new Fixes($actor);
-        $issue = $fixes->issue(Projects::current(), (int) ($args['issue'] ?? 0));
+        $issue = $fixes->issue(self::site($args), (int) ($args['issue'] ?? 0));
         $input = array_intersect_key($args, array_flip(['fields', 'new_url']));
 
         if (!empty($args['preview'])) {
@@ -87,7 +88,7 @@ final class Operations
     {
         $actor->authorize();
         $fixes = new Fixes($actor);
-        $target = $fixes->target(Projects::current(), (int) ($args['target'] ?? 0));
+        $target = $fixes->target(self::site($args), (int) ($args['target'] ?? 0));
         $input = array_intersect_key($args, array_flip(['parent', 'pagetitle']));
 
         if (!empty($args['preview'])) {
@@ -103,7 +104,7 @@ final class Operations
     public static function startJob(Actor $actor, array $args = []): array
     {
         $actor->authorize('spend');
-        $job = (new Jobs())->start((string) ($args['kind'] ?? ''), Projects::current(), (array) ($args['options'] ?? []), $actor, 'mcp');
+        $job = (new Jobs())->start((string) ($args['kind'] ?? ''), self::site($args), (array) ($args['options'] ?? []), $actor, 'mcp');
 
         return ['job' => Jobs::present($job)];
     }
@@ -111,9 +112,21 @@ final class Operations
     public static function undoChange(Actor $actor, array $args = []): array
     {
         $actor->authorize();
-        $change = (new Fixes($actor))->undo(Projects::current(), (int) ($args['change'] ?? 0));
+        $change = (new Fixes($actor))->undo(self::site($args), (int) ($args['change'] ?? 0));
 
         return ['change' => Fixes::presentChange($change)];
+    }
+
+    /** The project of `site` (a sMultisite key or domain; without it the main site), created on first use. */
+    private static function site(array $args): Project
+    {
+        return Projects::current(is_string($args['site'] ?? null) ? $args['site'] : '');
+    }
+
+    /** The same without creating it: a read leaves nothing behind. */
+    private static function existing(array $args): ?Project
+    {
+        return Projects::find(Projects::keyFor(is_string($args['site'] ?? null) ? $args['site'] : ''));
     }
 
     public static function explain(WorkbenchException $e): string

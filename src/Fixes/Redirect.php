@@ -3,18 +3,21 @@
 namespace Elcreator\aDataForSeo\Fixes;
 
 use Carbon\Carbon;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Change;
 use Elcreator\aDataForSeo\Models\Issue;
+use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Services\WorkbenchException;
 use Elcreator\aDataForSeo\Support\Config;
 use Elcreator\aDataForSeo\Support\Principal;
 
 /**
- * A dead URL → a 301 to the suggested page, through sSeo's redirect table
- * (`old_url` without the leading slash, as sSeo stores it). Needs the
- * permission that opens sSeo's module (`fixes.redirect_permission`).
+ * A dead URL → a 301 to the suggested page, through sSeo's redirect table; with
+ * sMultisite, on the project's own domain only. `old_url` is the bare path: sSeo
+ * looks a request up by it, without the slashes around it and without the query.
+ * Needs the permission that opens sSeo's module (`fixes.redirect_permission`).
  */
 final class Redirect extends Fix
 {
@@ -38,13 +41,19 @@ final class Redirect extends Fix
         }
 
         $this->authorize($principal);
-        [$old, $new] = $this->urls($subject, $input);
 
-        if (SSeo::redirectExists($old, 'all') || SSeo::redirectExists($old, 'default')) {
+        if (!SSeo::redirectsEnabled()) {
+            throw WorkbenchException::refused('error_redirects_off');
+        }
+
+        [$old, $new] = $this->urls($subject, $input);
+        $siteKey = Sites::hasMultisite() ? (string) (Project::query()->whereKey($subject->project_id)->value('domain_key') ?: Sites::DEFAULT) : 'all';
+
+        if (SSeo::redirectExists($old, 'all') || SSeo::redirectExists($old, $siteKey === 'all' ? Sites::DEFAULT : $siteKey)) {
             throw WorkbenchException::refused('error_redirect_exists', ['url' => $old]);
         }
 
-        $id = SSeo::redirect($old, $new, 301, 'all');
+        $id = SSeo::redirect($old, $new, 301, $siteKey);
 
         return [Change::query()->create([
             'project_id' => $subject->project_id,
@@ -53,6 +62,7 @@ final class Redirect extends Fix
             'target' => 'redirect',
             'resource_id' => $id,
             'resource_type' => 'redirect',
+            'domain_key' => $siteKey === 'all' ? Sites::DEFAULT : $siteKey,
             'field' => $old,
             'before' => null,
             'after' => $new,
@@ -69,12 +79,10 @@ final class Redirect extends Fix
         }
     }
 
-    /** @return array{0: string, 1: string} old path (no leading slash) and new URL */
+    /** @return array{0: string, 1: string} old path (no slashes around it) and new URL */
     private function urls(Issue|Target $subject, array $input): array
     {
-        $old = ltrim((string) parse_url((string) ($subject->url ?? ''), PHP_URL_PATH), '/');
-        $query = (string) parse_url((string) ($subject->url ?? ''), PHP_URL_QUERY);
-        $old .= $query !== '' ? '?' . $query : '';
+        $old = trim((string) parse_url((string) ($subject->url ?? ''), PHP_URL_PATH), '/');
         $new = trim((string) ($input['new_url'] ?? ($subject instanceof Issue ? $subject->detail('suggest.new_url', '') : '')));
 
         if ($old === '') {
@@ -85,7 +93,7 @@ final class Redirect extends Fix
             throw WorkbenchException::fields(['new_url' => \Elcreator\aDataForSeo\Support\Lang::get('aDataForSeo::global.error_redirect_target')]);
         }
 
-        if (ltrim((string) parse_url($new, PHP_URL_PATH), '/') === $old) {
+        if (trim((string) parse_url($new, PHP_URL_PATH), '/') === $old) {
             throw WorkbenchException::fields(['new_url' => \Elcreator\aDataForSeo\Support\Lang::get('aDataForSeo::global.error_redirect_loop')]);
         }
 

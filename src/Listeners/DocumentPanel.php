@@ -3,8 +3,8 @@
 namespace Elcreator\aDataForSeo\Listeners;
 
 use Elcreator\aDataForSeo\Integrations\SSeo;
-use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Services\Actor;
+use Elcreator\aDataForSeo\Services\Projects;
 use Elcreator\aDataForSeo\Services\Reports;
 use Elcreator\aDataForSeo\Support\Lang;
 use Throwable;
@@ -27,7 +27,7 @@ final class DocumentPanel
                 return '';
             }
 
-            $project = Project::query()->where('domain_key', 'default')->first();
+            $project = Projects::forDocument($id);
 
             return $project === null ? '' : self::render(Reports::document($project, $id));
         } catch (Throwable) {

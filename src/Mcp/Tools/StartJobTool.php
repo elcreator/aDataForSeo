@@ -24,6 +24,7 @@ class StartJobTool extends Tool implements WritesSite
         return [
             'kind' => $schema->string()->enum(Job::KINDS)->required()->description('Job kind'),
             'options' => $schema->object()->description('Job options: crawl_pages, javascript, priority, depth, recheck, keywords; custom jobs also accept endpoint, tasks and variant. Budgets and permissions cannot be overridden.'),
+            'site' => $this->site($schema),
         ];
     }
 }

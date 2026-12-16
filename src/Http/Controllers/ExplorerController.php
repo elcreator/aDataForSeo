@@ -3,12 +3,13 @@
 namespace Elcreator\aDataForSeo\Http\Controllers;
 
 use Elcreator\aDataForSeo\Api\Client;
+use Elcreator\aDataForSeo\Api\DemoTransport;
 use Elcreator\aDataForSeo\Api\Endpoints;
 use Elcreator\aDataForSeo\Services\Projects;
 use Elcreator\aDataForSeo\Services\WorkbenchException;
 use Elcreator\aDataForSeo\Support\Billing;
-use Elcreator\aDataForSeo\Support\Lang;
 use Elcreator\aDataForSeo\Support\Keys;
+use Elcreator\aDataForSeo\Support\Lang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -40,6 +41,7 @@ class ExplorerController extends Controller
             }
 
             $project = $this->currentProject();
+            DemoTransport::answerFor($project);
             $estimate = $client->estimator()->estimate($endpoint, $tasks);
             $caps = Projects::caps($project);
             $confirmed = $this->flag($request, 'confirm');

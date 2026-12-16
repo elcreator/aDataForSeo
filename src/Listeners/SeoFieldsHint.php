@@ -9,6 +9,7 @@ use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Services\Actor;
 use Elcreator\aDataForSeo\Services\GatewayWriter;
+use Elcreator\aDataForSeo\Services\Projects;
 use Elcreator\aDataForSeo\Services\Reports;
 use Elcreator\aDataForSeo\Services\Writer;
 use Elcreator\aDataForSeo\Support\Keys;
@@ -41,8 +42,7 @@ final class SeoFieldsHint
                 return '';
             }
 
-            $domain = (string) ($params['domain_key'] ?? 'default');
-            $project = Project::query()->where('domain_key', $domain)->first() ?? Project::query()->where('domain_key', 'default')->first();
+            $project = Projects::forDocument($id);
 
             return $project === null ? '' : self::render($project, $id, (string) ($params['lang'] ?? 'base'), $actor);
         } catch (Throwable) {

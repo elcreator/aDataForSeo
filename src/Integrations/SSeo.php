@@ -60,8 +60,12 @@ final class SSeo
         return class_exists(self::FIELDS_HOOK);
     }
 
-    /** @return array<string, mixed> current values of the given fields ('' when unset) */
-    public static function read(int $resourceId, string $type, string $lang, array $fields = self::FIELDS): array
+    /**
+     * Under sMultisite the row of the document's own site: the one sSeo shows and writes.
+     *
+     * @return array<string, mixed> current values of the given fields ('' when unset)
+     */
+    public static function read(int $resourceId, string $type, string $lang, array $fields = self::FIELDS, ?string $domainKey = null): array
     {
         if (self::$fake !== null) {
             return self::$fake->read($resourceId, $type, $lang, $fields);
@@ -74,6 +78,7 @@ final class SSeo
                 ->where('resource_id', $resourceId)
                 ->where('resource_type', $type)
                 ->whereIn('lang', array_unique([$lang, 'base']))
+                ->when(Sites::hasMultisite(), static fn ($q) => $q->where('domain_key', $type === 'document' ? ($domainKey ?? Sites::domainKey($resourceId)) : Sites::DEFAULT))
                 ->orderByRaw("CASE WHEN lang = 'base' THEN 1 ELSE 0 END")
                 ->first();
         } catch (Throwable) {
@@ -103,6 +108,16 @@ final class SSeo
             'resource_type' => $type,
             $lang => $fields,
         ]);
+    }
+
+    /** sSeo's own switch: with it off, its redirect table is stored and never used. */
+    public static function redirectsEnabled(): bool
+    {
+        if (self::$fake !== null) {
+            return !property_exists(self::$fake, 'redirectsEnabled') || (bool) self::$fake->redirectsEnabled;
+        }
+
+        return (int) config('seiger.settings.sSeo.redirects_enabled', 0) === 1;
     }
 
     public static function redirect(string $oldUrl, string $newUrl, int $type = 301, string $siteKey = 'default'): int
@@ -145,6 +160,28 @@ final class SSeo
         }
     }
 
+    /** Under sMultisite sSeo keeps a sitemap per site in the storage folder; the one in the site's folder is the default site's. */
+    private static function localSitemap(string $siteKey): ?string
+    {
+        $files = [];
+
+        if (Sites::hasMultisite() && defined('EVO_STORAGE_PATH') && preg_match('/^[\w.-]+$/', $siteKey)) {
+            $files[] = rtrim((string) EVO_STORAGE_PATH, '/') . '/' . $siteKey . '/sitemap.xml';
+        }
+
+        if ($siteKey === Sites::DEFAULT && defined('EVO_BASE_PATH')) {
+            $files[] = rtrim((string) EVO_BASE_PATH, '/') . '/sitemap.xml';
+        }
+
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+
     public static function regenerateSitemap(int $documentId = 0): void
     {
         if (self::$fake !== null || !self::available()) {
@@ -159,10 +196,9 @@ final class SSeo
     }
 
     /** @return string[] URLs from the site's sitemap.xml, read with sSeo's streaming reader when installed */
-    public static function sitemapUrls(string $siteUrl, int $limit = 50000): array
+    public static function sitemapUrls(string $siteUrl, int $limit = 50000, string $siteKey = Sites::DEFAULT): array
     {
-        $base = defined('EVO_BASE_PATH') ? rtrim((string) EVO_BASE_PATH, '/') : '';
-        $local = $base !== '' && is_file($base . '/sitemap.xml') ? $base . '/sitemap.xml' : null;
+        $local = self::localSitemap($siteKey);
         $source = $local ?? rtrim($siteUrl, '/') . '/sitemap.xml';
         $urls = [];
         $host = (string) parse_url($source, PHP_URL_HOST);

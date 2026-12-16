@@ -32,6 +32,8 @@
     .sx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
     .sx-head h1 { margin: 0; font-size: 1.35rem; }
     .sx-domain { font-weight: 400; color: var(--sx-muted); font-size: 1rem; margin-left: .35rem; }
+    .sx-field input:disabled { opacity: .6; cursor: not-allowed; }
+    .sx-domain select { width: auto; max-width: min(28rem, 80vw); display: inline-block; font-size: .95rem; }
     .sx-sub { margin: .15rem 0 0; color: var(--sx-muted); }
     .sx-summary { color: var(--sx-muted); font-size: .9rem; display: flex; gap: .9rem; flex-wrap: wrap; align-items: center; }
     .sx-summary b { color: var(--sx-text); }

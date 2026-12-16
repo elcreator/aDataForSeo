@@ -62,8 +62,8 @@ final class AuditResult extends Analyser
 
         $project = $rt->project;
         $map = UrlMap::for($project);
-        $siteName = Writer::siteName();
-        $siteUrl = rtrim((string) evo()->getConfig('site_url', 'https://' . $project->host()), '/') . '/';
+        $siteName = Writer::siteName($project);
+        $siteUrl = UrlMap::siteUrl($project);
         $crawled = (int) ($answer['pagesCrawled'] ?? 0);
         $blocked = !empty($answer['blocked']);
         $issues = [];

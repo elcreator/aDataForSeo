@@ -7,6 +7,7 @@ use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Plans\CoveragePlan;
 use Elcreator\aDataForSeo\Engine\Plans\Plan;
 use Elcreator\aDataForSeo\Engine\Runtime;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Step;
 use Elcreator\aDataForSeo\Models\Target;
@@ -30,6 +31,7 @@ final class IndexCoverage extends Analyser
         $page = (int) $step->param('page', 1);
         $items = 0;
         $indexed = [];
+        $others = Sites::otherHosts($project);
 
         foreach ($rt->stepsLike('site') as $fetch) {
             if ($fetch->kind !== 'fetch') {
@@ -43,7 +45,7 @@ final class IndexCoverage extends Analyser
                 foreach (Serp::organic($task) as $result) {
                     $items += $latest ? 1 : 0;
 
-                    if ($result['url'] !== null && Serp::sameSite($result['host'], $project->host())) {
+                    if ($result['url'] !== null && Serp::ofProject($result['host'], $project->host(), $others)) {
                         $indexed[UrlMap::normalise($result['url'])] = $result['url'];
                     }
                 }
@@ -89,7 +91,7 @@ final class IndexCoverage extends Analyser
         $source = (string) ($sitemapStep?->output['summary']['source'] ?? 'sitemap');
         $map = UrlMap::for($project);
         $issues = [];
-        $siteUrl = rtrim((string) evo()->getConfig('site_url', 'https://' . $project->host()), '/') . '/';
+        $siteUrl = UrlMap::siteUrl($project);
 
         if ($source !== 'sitemap') {
             $issues[] = ['code' => 'sitemap_missing', 'severity' => 'high', 'url' => $siteUrl . 'sitemap.xml', 'fix' => 'manual', 'details' => ['documents' => count($sitemap)]];
@@ -108,7 +110,7 @@ final class IndexCoverage extends Analyser
             $details = ['reason' => 'not_in_site_results'];
 
             if ($resource !== null && SSeo::available()) {
-                $robots = (string) (SSeo::read($resource['id'], $resource['type'], $resource['lang'], ['robots'])['robots'] ?? '');
+                $robots = (string) (SSeo::read($resource['id'], $resource['type'], $resource['lang'], ['robots'], $resource['domain_key'])['robots'] ?? '');
 
                 if (str_contains(strtolower($robots), 'noindex')) {
                     $fix = 'seo_fields';

@@ -4,6 +4,7 @@ namespace Elcreator\aDataForSeo\Mcp;
 
 use Elcreator\aDataForSeo\Services\Actor;
 use Elcreator\aDataForSeo\Services\WorkbenchException;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -18,6 +19,12 @@ use Laravel\Mcp\Server\Tool as McpTool;
 abstract class Tool extends McpTool
 {
     abstract protected function operation(): string;
+
+    /** The argument every tool takes: which sMultisite domain it is about. */
+    protected function site(JsonSchema $schema): mixed
+    {
+        return $schema->string()->description('With sMultisite: the site, by its key or domain. Omit for the main site; an unknown name is answered with the list of sites. Ids belong to one site.');
+    }
 
     public function handle(Request $request): ResponseFactory
     {

@@ -6,9 +6,9 @@ use Carbon\Carbon;
 use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Models\Change;
 use Elcreator\aDataForSeo\Models\Issue;
-use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Services\Actor;
+use Elcreator\aDataForSeo\Services\Projects;
 use Throwable;
 
 /**
@@ -64,7 +64,7 @@ final class SeoFieldsJournal
                 $after = (string) $after;
                 $issue = (int) ($entry['issue'] ?? 0) > 0 ? Issue::query()->whereKey((int) $entry['issue'])->where('document_id', $id)->first() : null;
                 $target = (int) ($entry['target'] ?? 0) > 0 ? Target::query()->whereKey((int) $entry['target'])->where('document_id', $id)->first() : null;
-                $projectId = $issue?->project_id ?? $target?->project_id ?? Project::query()->where('domain_key', 'default')->value('id');
+                $projectId = $issue?->project_id ?? $target?->project_id ?? Projects::forDocument($id)?->getKey();
 
                 if ($after === $before || $projectId === null) {
                     continue;

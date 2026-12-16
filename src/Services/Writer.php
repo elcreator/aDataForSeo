@@ -3,6 +3,8 @@
 namespace Elcreator\aDataForSeo\Services;
 
 use Elcreator\aDataForSeo\Analysis\Research\Lexicon;
+use Elcreator\aDataForSeo\Integrations\Sites;
+use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Target;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -39,9 +41,15 @@ final class Writer
         ];
     }
 
-    public static function siteName(): string
+    public static function siteName(?Project $project = null): string
     {
         try {
+            $site = $project === null ? null : Sites::site((string) $project->domain_key);
+
+            if ($site !== null && $site['name'] !== '') {
+                return $site['name'];
+            }
+
             return trim((string) evo()->getConfig('site_name', ''));
         } catch (Throwable) {
             return '';

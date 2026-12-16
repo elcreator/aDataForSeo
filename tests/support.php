@@ -4,6 +4,7 @@ use Elcreator\aDataForSeo\Api\Client;
 use Elcreator\aDataForSeo\Api\DemoTransport;
 use Elcreator\aDataForSeo\Api\Pricing;
 use Elcreator\aDataForSeo\Api\Transport;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Job;
 use Elcreator\aDataForSeo\Models\Project;
@@ -142,6 +143,7 @@ function adfsCreateCmsTables(Capsule $capsule): void
         $t->integer('publishedby')->default(0);
         $t->integer('deleted')->default(0);
         $t->integer('hidemenu')->default(0);
+        $t->integer('alias_visible')->default(1);
     });
     $schema->create('system_cli_tasks', function (Blueprint $t) {
         $t->increments('id');
@@ -189,6 +191,8 @@ function adfsReset(): void
     Pricing::useTable(DemoTransport::PRICES);
     UrlMap::useProvider(null);
     SSeo::fake(null);
+    Sites::fake(null);
+    DemoTransport::answerFor(null);
     \Carbon\Carbon::setTestNow();
     adfsRemoveTree(Config::storagePath());
 }
@@ -363,6 +367,9 @@ final class AdfsFakeSeo
 
     /** sSeo with `sSeoFieldsRender` (Seiger/sSeo#19). */
     public bool $fieldsHook = false;
+
+    /** sSeo's "Enable redirects". */
+    public bool $redirectsEnabled = true;
 
     public function available(): bool
     {

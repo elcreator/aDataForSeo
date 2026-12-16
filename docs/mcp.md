@@ -9,6 +9,9 @@ starts accept the same `options`. Drafts remain unpublished, undo refuses later
 edits, and jobs still obey budgets and the module's approval gate. Undo can delete
 drafts, so it also requires eMCP's destructive tools setting and scope.
 
+With sMultisite every tool takes `site`, the key or domain of a site; without it
+the main site is meant.
+
 The [`adataforseo` skill](../skills/adataforseo/SKILL.md) guides agents through
 findings, fix previews, draft pages, job estimates and undo. Install it as a
 Claude Code plugin from the eMCP marketplace:

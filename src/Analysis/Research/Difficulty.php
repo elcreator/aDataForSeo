@@ -6,6 +6,7 @@ use Elcreator\aDataForSeo\Analysis\Serp;
 use Elcreator\aDataForSeo\Api\Response;
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Models\Keyword;
 use Elcreator\aDataForSeo\Models\Step;
 use Elcreator\aDataForSeo\Models\Target;
@@ -32,6 +33,7 @@ final class Difficulty extends Analyser
         $lexicon = new Lexicon($project->setting('vertical'));
         $traffic = self::traffic($rt->responses('traffic'));
         $checked = 0;
+        $others = Sites::otherHosts($project);
 
         foreach (Runtime::okTasks($rt->responses('serp_fetch')) as $task) {
             $data = (array) ($task['data'] ?? []);
@@ -52,7 +54,7 @@ final class Difficulty extends Analyser
             }
 
             $local = (string) ($market['languages'][0] ?? '');
-            $results = array_values(array_filter(Serp::organic($task), static fn ($r) => !Serp::sameSite($r['host'], $project->host())));
+            $results = array_values(array_filter(Serp::organic($task), static fn ($r) => !Serp::ofOwner($r['host'], $project->host(), $others)));
             $scored = self::score(array_slice($results, 0, 10), $traffic, $lang, $local, $lexicon, (array) $market['languages']);
 
             $target->forceFill([

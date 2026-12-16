@@ -5,6 +5,7 @@ namespace Elcreator\aDataForSeo\Engine;
 use Carbon\Carbon;
 use Elcreator\aDataForSeo\Api\ApiException;
 use Elcreator\aDataForSeo\Api\Client;
+use Elcreator\aDataForSeo\Api\DemoTransport;
 use Elcreator\aDataForSeo\Engine\Steps\StepRunner;
 use Elcreator\aDataForSeo\Gateway;
 use Elcreator\aDataForSeo\Models\Job;
@@ -61,6 +62,7 @@ final class Slice
         $credentials = Billing::jobIsGateway($job) ? null : Keys::for($principal);
         $client = $credentials === null ? null : new Client($credentials);
         $gateway = $gatewayCredentials === null ? null : new Gateway\Client($gatewayCredentials);
+        DemoTransport::answerFor($project);
         $context = Projects::context($project, $job, $credentials, $gatewayCredentials);
         $rt = new Runtime($job, $project, $client, $context, $budgetSeconds, $report === null ? null : \Closure::fromCallable($report), $gateway);
 

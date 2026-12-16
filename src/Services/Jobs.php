@@ -237,6 +237,10 @@ final class Jobs
         $started = 0;
 
         foreach (Project::query()->get() as $project) {
+            if (!Projects::isServed($project)) {
+                continue;
+            }
+
             $schedule = (array) ($project->schedule ?? []);
             $last = (array) ($schedule['last'] ?? []);
             $due = [];

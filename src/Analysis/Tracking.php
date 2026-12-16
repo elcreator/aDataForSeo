@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Elcreator\aDataForSeo\Analysis\Research\Universe;
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Models\Keyword;
 use Elcreator\aDataForSeo\Models\Ranking;
 use Elcreator\aDataForSeo\Models\Step;
@@ -22,6 +23,7 @@ final class Tracking extends Analyser
     public function run(Runtime $rt, Step $step): array
     {
         $project = $rt->project;
+        $others = Sites::otherHosts($project);
         $today = Carbon::today()->toDateString();
         $first = !Ranking::query()->where('project_id', $project->getKey())->where('date', '<', $today)->exists();
         $checked = $found = $top10 = 0;
@@ -43,7 +45,7 @@ final class Tracking extends Analyser
             $url = null;
 
             foreach (Serp::organic($task) as $result) {
-                if (Serp::sameSite($result['host'], $project->host())) {
+                if (Serp::ofProject($result['host'], $project->host(), $others)) {
                     $position = $result['position'];
                     $url = $result['url'];
                     break;

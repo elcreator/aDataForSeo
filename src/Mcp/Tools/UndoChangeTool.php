@@ -22,6 +22,7 @@ class UndoChangeTool extends Tool implements DestructiveSite
     {
         return [
             'change' => $schema->integer()->required()->description('Change id returned by adataforseo.apply_fix or adataforseo.create_draft'),
+            'site' => $this->site($schema),
         ];
     }
 }

@@ -5,6 +5,7 @@ namespace Elcreator\aDataForSeo\Analysis\Research;
 use Elcreator\aDataForSeo\Analysis\Serp;
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Models\Step;
 
 /**
@@ -17,12 +18,13 @@ final class DifficultyHosts extends Analyser
     public function run(Runtime $rt, Step $step): array
     {
         $hosts = [];
+        $others = Sites::otherHosts($rt->project);
 
         foreach (Runtime::okTasks($rt->responses('serp_fetch')) as $task) {
             $location = (int) ($task['data']['location_code'] ?? 0);
 
             foreach (array_slice(Serp::organic($task), 0, 10) as $result) {
-                if ($result['host'] !== null && !$result['ugc'] && !Serp::sameSite($result['host'], $rt->project->host())) {
+                if ($result['host'] !== null && !$result['ugc'] && !Serp::ofOwner($result['host'], $rt->project->host(), $others)) {
                     $hosts[$location][$result['host']] = true;
                 }
             }

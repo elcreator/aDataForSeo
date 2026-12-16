@@ -32,7 +32,7 @@
                 // Connect (no key to copy) or paste one; a key already connected is simply kept.
                 var connected = S.boot.keys && S.boot.keys.gateway && S.boot.keys.gateway.present;
                 add(panel, h('p', { 'class': 'sx-muted', text: connected ? t('ui_gateway_present', { key: S.boot.keys.gateway.login }) : t('ui_gateway_connect_help') }));
-                add(panel, h('p', null, h('a', { 'class': 'sx-btn sx-btn-primary', href: BASE + '/gateway/connect?scope=site', target: '_top' }, [icon('key'), ' ', t('ui_gateway_connect')])));
+                add(panel, h('p', null, h('a', { 'class': 'sx-btn sx-btn-primary', href: url('/gateway/connect?scope=site'), target: '_top' }, [icon('key'), ' ', t('ui_gateway_connect')])));
                 add(panel, h('div', { 'class': 'sx-form' }, [field(t('field_gateway_key'), gatewayKey, t('ui_gateway_key_help'))]));
             } else if (w.env !== 'demo') {
                 add(panel, h('div', { 'class': 'sx-form' }, [field(t('field_login'), login, t('ui_login_help')), field(t('field_password'), password, t('ui_password_help'))]));

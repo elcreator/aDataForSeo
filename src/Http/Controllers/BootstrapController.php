@@ -32,6 +32,7 @@ class BootstrapController extends Controller
             return [
                 'mode' => $project->mode,
                 'project' => $present,
+                'sites' => count($sites = Sites::active()) > 1 ? array_values(array_map(static fn ($s) => ['key' => $s['key'], 'domain' => $s['domain'], 'name' => $s['name']], $sites)) : [],
                 'markets' => $present['markets'],
                 'billing' => $present['billing'],
                 'currency' => Billing::currencyOf($project),

@@ -6,6 +6,7 @@ use Elcreator\aDataForSeo\Analysis\IndexCoverage;
 use Elcreator\aDataForSeo\Analysis\Serp;
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Models\Step;
 use Elcreator\aDataForSeo\Support\Lang;
 use Elcreator\aDataForSeo\Support\UrlMap;
@@ -28,11 +29,12 @@ final class CoverageResult extends Analyser
         }
 
         $indexed = [];
+        $others = Sites::otherHosts($rt->project);
 
         foreach ((array) ($answer['urls'] ?? []) as $url) {
             $host = is_string($url) ? parse_url($url, PHP_URL_HOST) : null;
 
-            if (is_string($url) && is_string($host) && Serp::sameSite(strtolower($host), $rt->project->host())) {
+            if (is_string($url) && is_string($host) && Serp::ofProject(strtolower($host), $rt->project->host(), $others)) {
                 $indexed[UrlMap::normalise($url)] = $url;
             }
         }

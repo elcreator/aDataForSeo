@@ -9,8 +9,17 @@
     var LANG = document.documentElement.getAttribute('lang') || 'en';
     var POLL_MS = 3000;
 
-    var S = { boot: null, tab: 'home', jobs: [], cards: [], timer: null, wizard: null, data: {} };
+    var S = { boot: null, site: storedSite(), tab: 'home', jobs: [], cards: [], timer: null, wizard: null, data: {} };
     var R = {}; // tab renderers
+
+    /** The sMultisite domain the page is about, remembered in this browser; '' is the main site. */
+    function storedSite() { try { return localStorage.getItem('adfs.site') || ''; } catch (e) { return ''; } }
+    function storeSite(key) {
+        S.site = key;
+        try { if (key) { localStorage.setItem('adfs.site', key); } else { localStorage.removeItem('adfs.site'); } } catch (e) { /* storage is off: the choice lasts until the page is left */ }
+    }
+    /** An address of this module for the chosen site. */
+    function url(path) { return BASE + path + (S.site ? (path.indexOf('?') < 0 ? '?' : '&') + 'site=' + encodeURIComponent(S.site) : ''); }
 
     function t(key, rep) {
         var s = Object.prototype.hasOwnProperty.call(L, key) ? String(L[key]) : String(key);
@@ -113,7 +122,7 @@
             opts.headers['X-CSRF-TOKEN'] = CFG.csrf || '';
             opts.body = JSON.stringify(body || {});
         }
-        return fetch(BASE + path, opts).then(function (r) {
+        return fetch(url(path), opts).then(function (r) {
             var failed = { ok: false, error: 'http', message: t('error_http_page', { status: r.status }) };
             return r.json().then(function (data) {
                 // A proxy or the CMS can answer an error status with JSON that is not ours.
@@ -373,9 +382,23 @@
         (R[tab] || R.home)(main);
     }
 
+    /** The domain; with several sMultisite sites, the choice of one. Another site starts from a clean page: nothing of the first may stay on it. */
+    function paintSite(box) {
+        var b = S.boot;
+        if (!(b.sites || []).length) { add(box, b.project.domain); return; }
+        var choice = select(b.sites.map(function (s) { return [s.key, (s.key === b.project.domain_key ? b.project.domain : s.domain) + (s.name ? ' · ' + s.name : '')]; }), b.project.domain_key);
+        choice.setAttribute('aria-label', t('ui_site'));
+        choice.addEventListener('change', function () {
+            storeSite(choice.value === 'default' ? '' : choice.value);
+            choice.disabled = true;
+            location.reload();
+        });
+        add(box, choice);
+    }
+
     function paintHeader() {
         var b = S.boot;
-        $('sx-domain').textContent = b.project.domain;
+        paintSite(clear($('sx-domain')));
         var s = clear($('sx-summary'));
         var key = b.key || {};
         var openAccount = function () {
@@ -428,6 +451,8 @@
 
     function reloadBoot() {
         return api('GET', '/bootstrap').then(function (r) {
+            // The remembered site was switched off or removed in sMultisite.
+            if (r && r.error === 'site_unknown' && S.site) { storeSite(''); return reloadBoot(); }
             if (!r || r.ok === false) { notice($('sx-page-error'), 'error', errMsg(r)); return; }
             S.boot = r;
             S.jobs = r.jobs || [];

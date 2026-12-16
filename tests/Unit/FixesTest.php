@@ -98,6 +98,25 @@ it('adds a 301 for a broken page through sSeo, once, and removes it on undo', fu
     expect($this->seo->redirects)->toBe([]);
 });
 
+it('stores the old address the way sSeo looks it up: no closing slash, no query', function () {
+    adfsAdmin(1);
+    $issue = adfsIssue($this->project, ['code' => 'broken_page', 'url' => 'https://example.test/activities/old/?page=2', 'fix' => 'redirect', 'details' => ['suggest' => ['new_url' => '/activities/']]]);
+
+    expect((new Fixes(Actor::for(1)))->applyIssue($issue)[0]->field)->toBe('activities/old')
+        ->and($this->seo->redirects[0]['old'])->toBe('activities/old')
+        ->and(fn () => (new Fixes(Actor::for(1)))->applyIssue($issue->refresh(), ['new_url' => '/activities/old']))->toThrow(WorkbenchException::class);
+});
+
+it('adds no redirect while sSeo has them switched off', function () {
+    adfsAdmin(1);
+    $this->seo->redirectsEnabled = false;
+    $issue = adfsIssue($this->project, ['code' => 'broken_page', 'url' => 'https://example.test/gone', 'fix' => 'redirect', 'details' => ['suggest' => ['new_url' => '/']]]);
+
+    expect(fn () => (new Fixes(Actor::for(1)))->applyIssue($issue))->toThrow(WorkbenchException::class, 'Redirects are switched off')
+        ->and($this->seo->redirects)->toBe([])
+        ->and($issue->refresh()->status)->toBe(Issue::OPEN);
+});
+
 it('refuses a redirect without the sSeo module permission, or to itself', function () {
     adfsUser(5, ['adataforseo']);
     adfsAdmin(1);

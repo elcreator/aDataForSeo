@@ -20,7 +20,7 @@ final class Audit extends Analyser
     {
         $project = $rt->project;
         $map = UrlMap::for($project);
-        $siteName = Writer::siteName();
+        $siteName = Writer::siteName($project);
         $issues = [];
 
         $summary = Runtime::okTasks($rt->responses('summary'))[0]['result'][0] ?? [];
@@ -35,7 +35,7 @@ final class Audit extends Analyser
 
         $crawled = max($crawled, count($pages));
         $blocked = $crawled <= 1;
-        $siteUrl = rtrim((string) evo()->getConfig('site_url', 'https://' . $project->host()), '/') . '/';
+        $siteUrl = UrlMap::siteUrl($project);
 
         if ($blocked) {
             $issues[] = ['code' => 'crawl_blocked', 'severity' => 'critical', 'url' => $siteUrl, 'fix' => 'manual', 'details' => ['pages_crawled' => $crawled]];

@@ -8,6 +8,7 @@ use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Change;
 use Elcreator\aDataForSeo\Models\Issue;
+use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Services\WorkbenchException;
 use Elcreator\aDataForSeo\Services\Writer;
@@ -134,9 +135,12 @@ final class DraftDocument extends Fix
             throw WorkbenchException::refused('error_draft_exists', ['id' => $subject->document_id]);
         }
 
-        $parent = max(0, (int) ($input['parent'] ?? 0));
+        $siteKey = (string) (Project::query()->whereKey($subject->project_id)->value('domain_key') ?: Sites::DEFAULT);
+        // The top of a sMultisite site is its container, not the root of the tree.
+        $parent = max(0, (int) ($input['parent'] ?? 0)) ?: (int) (Sites::site($siteKey)['resource'] ?? 0);
 
-        if ($parent > 0 && !DB::table('site_content')->where('id', $parent)->where('deleted', 0)->exists()) {
+        if ($parent > 0 && (!DB::table('site_content')->where('id', $parent)->where('deleted', 0)->exists()
+            || (Sites::hasMultisite() && Sites::domainKey($parent) !== $siteKey))) {
             throw WorkbenchException::fields(['parent' => \Elcreator\aDataForSeo\Support\Lang::get('aDataForSeo::global.error_parent')]);
         }
 

@@ -28,6 +28,7 @@ class SerpTool extends Tool
     {
         return [
             'target' => $schema->integer()->required()->description('The id of a target row from adataforseo.matrix for the current project.'),
+            'site' => $this->site($schema),
         ];
     }
 

@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Elcreator\aDataForSeo\Api\DemoTransport;
 use Elcreator\aDataForSeo\Engine\Slice;
 use Elcreator\aDataForSeo\Engine\SliceResult;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Models\Job;
 use Elcreator\aDataForSeo\Models\Ranking;
 use Elcreator\aDataForSeo\Models\Step;
@@ -27,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  */
 class DemoCommand extends Command
 {
-    protected $signature = 'adfs:demo {--user= : Administrator user id (default: the first one)} {--documents : Create demo landing pages} {--run : Run every job now, synchronously} {--sandbox : Use the DataForSEO sandbox (DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD) instead of offline data} {--domain= : The site address as visitors see it, e.g. localhost:8080 (a command cannot know it)}';
+    protected $signature = 'adfs:demo {--user= : Administrator user id (default: the first one)} {--documents : Create demo landing pages} {--run : Run every job now, synchronously} {--sandbox : Use the DataForSEO sandbox (DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD) instead of offline data} {--domain= : The site address as visitors see it, e.g. localhost:8080 (a command cannot know it)} {--site= : A sMultisite site, by key or domain (default: the main site)}';
 
     protected $description = 'Seed an aDataForSeo demo project and, with --run, run its jobs';
 
@@ -54,10 +55,17 @@ class DemoCommand extends Command
             $this->documents($userId);
         }
 
-        $project = Projects::current();
+        try {
+            $project = Projects::current((string) $this->option('site'));
+        } catch (WorkbenchException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
         $domain = trim((string) ($this->option('domain') ?: getenv('ADFS_DEMO_DOMAIN') ?: ''));
 
-        if ($domain !== '') {
+        if ($domain !== '' && $project->domain_key === Sites::DEFAULT) {
             $project->domain = strtolower((string) preg_replace('#^[a-z]+://#', '', rtrim($domain, '/')));
         }
 

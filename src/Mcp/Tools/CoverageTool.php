@@ -20,6 +20,7 @@ class CoverageTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
+            'site' => $this->site($schema),
         ];
     }
 }

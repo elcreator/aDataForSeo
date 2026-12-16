@@ -5,7 +5,7 @@
 
     function exportLinks(kind) {
         return h('span', { 'class': 'sx-toolbar', style: 'margin:0' }, ['csv', 'xlsx'].map(function (f) {
-            return h('a', { 'class': 'sx-btn sx-btn-small', href: BASE + '/export/' + kind + '.' + f }, [icon('download'), ' ' + f.toUpperCase()]);
+            return h('a', { 'class': 'sx-btn sx-btn-small', href: url('/export/' + kind + '.' + f) }, [icon('download'), ' ' + f.toUpperCase()]);
         }));
     }
 

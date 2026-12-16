@@ -52,7 +52,7 @@
             h('p', { 'class': 'sx-muted', text: key.present ? facts.join(' · ') : t('ui_gateway_missing') }),
             h('p', { 'class': 'sx-muted sx-small', text: t('ui_gateway_connect_help') }),
             h('div', { 'class': 'sx-toolbar' }, [
-                h('a', { 'class': 'sx-btn sx-btn-primary', href: BASE + '/gateway/connect?scope=' + scope, target: '_top' }, [icon('key'), ' ', t('ui_gateway_connect')]),
+                h('a', { 'class': 'sx-btn sx-btn-primary', href: url('/gateway/connect?scope=' + scope), target: '_top' }, [icon('key'), ' ', t('ui_gateway_connect')]),
                 topUp ? h('a', { 'class': 'sx-btn', href: topUp, target: '_blank', rel: 'noopener noreferrer' }, [icon('money'), ' ', t('ui_gateway_topup')]) : null
             ]),
             // A second, separate way in: set apart so the Connect button above is not read as this field's submit.
@@ -158,7 +158,8 @@
                 live(t('ui_mode_saved'));
             });
         });
-        var domain = input('text', p.domain);
+        var further = p.domain_key !== 'default';
+        var domain = input('text', p.domain, { disabled: further });
         var country = countrySelect(market.country);
         var languages = languagePicker(t('field_languages'), market.languages, t('ui_languages_help'));
         country.addEventListener('change', function () {
@@ -186,9 +187,10 @@
         var msg = h('div');
 
         add(main, h('div', { 'class': 'sx-panel' }, [
-            h('h2', { text: t('ui_project_title') }),
+            h('h2', { text: (b.sites || []).length ? t('ui_project_title') + ': ' + p.domain : t('ui_project_title') }),
+            (b.sites || []).length ? h('p', { 'class': 'sx-muted sx-small', text: t('ui_site_settings_help', { n: b.sites.length }) }) : null,
             h('div', { 'class': 'sx-form' }, [
-                mode, field(t('field_domain'), domain),
+                mode, field(t('field_domain'), domain, further ? t('ui_domain_smultisite') : null),
                 field(t('field_country'), country), languages,
                 siteLanguages, field(t('field_competitors'), competitors, t('ui_competitors_help')),
                 field(t('field_brand_terms'), brands, t('ui_brand_help')), field(t('field_crawl_pages'), crawl, t('ui_crawl_help'))
@@ -214,7 +216,7 @@
                 var c = (S.boot.countries || {})[country.value.toLowerCase()] || {};
                 api('POST', '/project', {
                     mode: mode.value, domain: domain.value,
-                    markets: [{ country: country.value, location_code: market.country.toUpperCase() === country.value.toUpperCase() ? market.location_code : c.location_code, languages: languages.value, geo: parsePlaces(places.value) }],
+                    markets: [{ country: country.value, location_code: market.country.toUpperCase() === country.value.toUpperCase() ? market.location_code : c.location_code, languages: languages.value, geo: parsePlaces(places.value) }].concat((p.markets || []).slice(1)),
                     competitors: competitors.value, monthly_cap: monthly.value, job_cap: jobCap.value, approve_above: approve.value,
                     schedule: scheduleValues,
                     settings: { site_languages: siteLanguages.value, seeds: seeds.value, brand_terms: brands.value, crawl_pages: crawl.value, writer: writer.value, weights: weightValues }

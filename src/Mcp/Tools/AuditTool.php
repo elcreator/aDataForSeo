@@ -26,7 +26,9 @@ class AuditTool extends Tool
     /** @return array<string, \Illuminate\Contracts\JsonSchema\JsonSchema> */
     public function schema(JsonSchema $schema): array
     {
-        return [];
+        return [
+            'site' => $this->site($schema),
+        ];
     }
 
     public function outputSchema(JsonSchema $schema): array

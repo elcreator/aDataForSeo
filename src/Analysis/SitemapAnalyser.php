@@ -4,6 +4,7 @@ namespace Elcreator\aDataForSeo\Analysis;
 
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Step;
 use Elcreator\aDataForSeo\Support\UrlMap;
@@ -18,8 +19,10 @@ final class SitemapAnalyser extends Analyser
 
     public function run(Runtime $rt, Step $step): array
     {
-        $site = rtrim((string) evo()->getConfig('site_url', 'https://' . $rt->project->host() . '/'), '/');
-        $urls = SSeo::sitemapUrls($site, self::LIMIT);
+        $others = Sites::otherHosts($rt->project);
+        $urls = SSeo::sitemapUrls(UrlMap::siteUrl($rt->project), self::LIMIT, (string) $rt->project->domain_key);
+        // One sitemap.xml in the site's folder is served on every domain, whichever domain it is about.
+        $urls = $others === [] ? $urls : array_filter($urls, static fn ($u) => !in_array(preg_replace('/^www\./', '', strtolower((string) parse_url((string) $u, PHP_URL_HOST))), $others, true));
         $source = 'sitemap';
 
         if ($urls === []) {

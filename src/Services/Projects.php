@@ -17,7 +17,8 @@ use Elcreator\aDataForSeo\Support\Config;
 /**
  * The project of this site: created on first visit from `site_url`, its
  * markets and languages guessed from the domain and sLang, its budgets and
- * schedules edited by a manager with `adataforseo_manage`.
+ * schedules edited by a manager with `adataforseo_manage`. Under sMultisite
+ * there is one per domain, keyed as sMultisite keys it.
  */
 final class Projects
 {
@@ -44,16 +45,54 @@ final class Projects
         return Project::query()->where('domain_key', $domainKey)->first();
     }
 
-    public static function current(string $domainKey = 'default'): Project
+    /**
+     * The key of the site a request names, by key or domain; '' is the default one. The only way
+     * from a posted value to a project, so nobody creates projects for made-up names.
+     *
+     * @throws WorkbenchException
+     */
+    public static function keyFor(string $site): string
     {
+        return Sites::keyOf($site) ?? throw new WorkbenchException('site_unknown', \Elcreator\aDataForSeo\Support\Lang::get('aDataForSeo::global.error_site_unknown', [
+            'site' => mb_substr($site, 0, 64),
+            'sites' => implode(', ', array_keys(Sites::active())) ?: Sites::DEFAULT,
+        ]), 404);
+    }
+
+    /** The project of the site a document belongs to, if that site has been opened here. */
+    public static function forDocument(int $documentId): ?Project
+    {
+        return self::find(Sites::domainKey($documentId));
+    }
+
+    /** Whether the project's domain is still served: sMultisite can switch a site off, or be removed. */
+    public static function isServed(Project $project): bool
+    {
+        return $project->domain_key === Sites::DEFAULT || Sites::site((string) $project->domain_key) !== null;
+    }
+
+    /** @throws WorkbenchException for a site that is not there */
+    public static function current(string $site = 'default'): Project
+    {
+        $domainKey = self::keyFor($site);
         $project = self::find($domainKey);
+        $row = Sites::site($domainKey);
 
         if ($project !== null) {
+            // The domain of a further site is sMultisite's to change.
+            if ($domainKey !== Sites::DEFAULT && $row !== null && $row['domain'] !== '' && $project->domain !== $row['domain']) {
+                $project->forceFill(['domain' => $row['domain']])->save();
+            }
+
             return $project;
         }
 
+        if ($domainKey !== Sites::DEFAULT) {
+            return self::createFor($row);
+        }
+
         $site = (string) evo()->getConfig('site_url', '');
-        $host = (string) preg_replace('/^www\./', '', strtolower((string) parse_url($site, PHP_URL_HOST)));
+        $host = (string) preg_replace('/^www\./', '', ($row['domain'] ?? '') ?: strtolower((string) parse_url($site, PHP_URL_HOST)));
 
         return Project::query()->create([
             'domain' => $host !== '' ? $host : 'example.com',
@@ -63,6 +102,32 @@ final class Projects
             'mode' => 'beginner',
             'schedule' => [],
             'settings' => ['site_languages' => Sites::languages() ?: [self::guessMarket($host)['languages'][0]]],
+        ]);
+    }
+
+    /**
+     * A further domain starts with the way the site pays, its limits and its view, and with
+     * the market its own address suggests. Schedules are not copied: each one spends money.
+     *
+     * @param array{key: string, domain: string} $site
+     */
+    private static function createFor(array $site): Project
+    {
+        $main = self::current();
+        $market = self::guessMarket((string) preg_replace('/:\d+$/', '', $site['domain']));
+
+        return Project::query()->create([
+            'domain' => $site['domain'] !== '' ? $site['domain'] : 'example.com',
+            'domain_key' => $site['key'],
+            'markets' => [$market],
+            'competitors' => [],
+            'mode' => $main->mode,
+            'billing' => Billing::modeOf($main),
+            'monthly_cap' => $main->monthly_cap,
+            'job_cap' => $main->job_cap,
+            'approve_above' => $main->approve_above,
+            'schedule' => [],
+            'settings' => array_filter(['site_languages' => Sites::languages() ?: [$market['languages'][0]], 'writer' => $main->setting('writer')]),
         ]);
     }
 
@@ -137,7 +202,8 @@ final class Projects
             $changes['billing'] = $input['billing'] === Billing::GATEWAY ? Billing::GATEWAY : Billing::OWN;
         }
 
-        if (array_key_exists('domain', $input)) {
+        // Other sites' domains are kept in sMultisite.
+        if (array_key_exists('domain', $input) && $project->domain_key === Sites::DEFAULT) {
             $domain = strtolower(trim((string) $input['domain']));
             $domain = (string) preg_replace(['#^[a-z]+://#', '#/.*$#', '/^www\./'], '', $domain);
 

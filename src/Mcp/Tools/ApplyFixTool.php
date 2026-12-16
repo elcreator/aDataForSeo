@@ -25,6 +25,7 @@ class ApplyFixTool extends Tool implements WritesSite
             'fields' => $schema->object()->description('Override suggested sSeo values: meta_title, meta_description, meta_keywords, robots, canonical_url, exclude_from_sitemap'),
             'new_url' => $schema->string()->description('Redirect target, when the fix is a redirect'),
             'preview' => $schema->boolean()->description('Only show the changes'),
+            'site' => $this->site($schema),
         ];
     }
 }

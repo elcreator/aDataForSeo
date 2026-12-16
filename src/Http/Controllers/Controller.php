@@ -21,6 +21,9 @@ abstract class Controller
 {
     private ?Actor $actor = null;
 
+    /** The sMultisite site the request is about; null until asked. */
+    protected ?string $site = null;
+
     protected function actor(): Actor
     {
         return $this->actor ??= Actor::current();
@@ -28,7 +31,19 @@ abstract class Controller
 
     protected function currentProject(): Project
     {
-        return Projects::current();
+        return Projects::current($this->site ??= $this->requestedSite());
+    }
+
+    /** `?site=` on every call of the page, links included; without it, the default site. */
+    private function requestedSite(): string
+    {
+        try {
+            $site = app('request')?->query('site', '');
+        } catch (\Throwable) {
+            $site = '';
+        }
+
+        return is_string($site) ? $site : '';
     }
 
     /**

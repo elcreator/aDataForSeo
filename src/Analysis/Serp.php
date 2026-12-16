@@ -3,6 +3,7 @@
 namespace Elcreator\aDataForSeo\Analysis;
 
 use Elcreator\aDataForSeo\Api\Response;
+use Elcreator\aDataForSeo\Integrations\Sites;
 
 /**
  * Reading organic results.
@@ -145,6 +146,39 @@ final class Serp
         $projectHost = (string) preg_replace('/^www\./', '', strtolower($projectHost));
 
         return $host === $projectHost || str_ends_with($host, '.' . $projectHost);
+    }
+
+    /**
+     * A host of this project: its domain and subdomains, except a subdomain that is a
+     * sMultisite site of its own (`site:example.com` lists shop.example.com as well).
+     *
+     * @param string[] $otherHosts {@see Sites::otherHosts()}
+     */
+    public static function ofProject(?string $host, string $projectHost, array $otherHosts): bool
+    {
+        if (!self::sameSite($host, $projectHost)) {
+            return false;
+        }
+
+        foreach ($otherHosts as $other) {
+            if (strlen($other) > strlen($projectHost) && self::sameSite($host, $other)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** A host of any site of this installation: never a competitor. @param string[] $otherHosts */
+    public static function ofOwner(?string $host, string $projectHost, array $otherHosts): bool
+    {
+        foreach ([$projectHost, ...$otherHosts] as $own) {
+            if (self::sameSite($host, $own)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function isGoogle(string $value): bool

@@ -53,6 +53,9 @@ skill).
 
 ## Instructions
 
+On an installation with several domains (sMultisite), pass `site` (its key or
+domain) to every call; without it the main site is meant. Ids belong to one site.
+
 1. **Prioritise fixes with `adataforseo.audit`.** Summarise the highest-effect
    cards. The `count` is the total affected count. Issue cards sample up to
    eight URLs in `items`. Use their issue IDs to preview fixes. For sitemap and

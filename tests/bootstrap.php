@@ -65,6 +65,8 @@ final class AdfsTestCore
 
     public static int $loginUserId = 0;
 
+    public static ?\Illuminate\Http\Request $request = null;
+
     /** @var array<int, array{int, string}> */
     public static array $events = [];
 
@@ -89,6 +91,7 @@ final class AdfsTestCore
     {
         return match ($abstract) {
             'config' => self::config(),
+            'request' => self::$request,
             default => null,
         };
     }
@@ -140,6 +143,7 @@ final class AdfsTestCore
         self::$config = self::defaults();
         self::$repository = null;
         self::$loginUserId = 0;
+        self::$request = null;
         self::$events = [];
         self::$staleAliases = false;
     }

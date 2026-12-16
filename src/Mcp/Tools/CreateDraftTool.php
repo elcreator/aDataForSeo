@@ -25,6 +25,7 @@ class CreateDraftTool extends Tool implements WritesSite
             'parent' => $schema->integer()->min(0)->description('Parent document id; 0 (the default) creates at the site root'),
             'pagetitle' => $schema->string()->description('Override the generated page title'),
             'preview' => $schema->boolean()->description('Only show the changes'),
+            'site' => $this->site($schema),
         ];
     }
 }

@@ -4,7 +4,22 @@ With [sSeo](https://github.com/Seiger/sSeo) installed, fixes write through
 `sSeo::updateSeoFields()` (changed fields only) and its redirect table; every
 change keeps the previous value and can be undone while the field still holds
 what was written. Without sSeo the same findings are shown as instructions.
-sLang languages and sMultisite domains are respected.
+Redirects need "Enable redirects" in sSeo's settings. sLang languages are respected.
+
+## Several domains (sMultisite)
+
+With [sMultisite](https://github.com/Seiger/sMultisite) installed, the module
+works on one domain at a time: choose it at the top of the page. Each active
+domain has its own country, languages, competitors, budget, schedule, findings
+and rankings. A new one starts with the way of paying, the limits and the mode of
+the main site and with the country its address suggests; **the monthly limit applies
+to each domain separately**. Domains are added, renamed and switched off in
+sMultisite; scheduled checks of a switched-off domain stop.
+
+Pages, the sitemap, sSeo fields and redirects are those of the chosen domain, and
+drafts are created inside its own branch of the document tree. After installing
+sMultisite on a site that already has findings, run the checks again: the earlier
+ones covered all documents as one site.
 
 ## See it in action
 

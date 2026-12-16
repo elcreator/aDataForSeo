@@ -163,7 +163,7 @@ final class GatewayWriter
     private static function facts(Project $project, ?Target $target, string $lang, int $document): array
     {
         $facts = [];
-        $site = Writer::siteName();
+        $site = Writer::siteName($project);
 
         if ($site !== '') {
             $facts['siteName'] = mb_substr($site, 0, 1000);

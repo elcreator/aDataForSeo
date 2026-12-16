@@ -5,6 +5,7 @@ namespace Elcreator\aDataForSeo\Analysis;
 use Elcreator\aDataForSeo\Api\Response;
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Models\Step;
 
 /**
@@ -19,12 +20,13 @@ final class CompetitorsPick extends Analyser
         $project = $rt->project;
         $market = $project->primaryMarket();
         $domains = [];
+        $others = Sites::otherHosts($project);
 
         foreach (Runtime::okTasks($rt->responses('serp_competitors')) as $task) {
             foreach (Response::itemsOf($task) as $item) {
                 $domain = (string) preg_replace('/^www\./', '', strtolower((string) ($item['domain'] ?? '')));
 
-                if ($domain === '' || Serp::sameSite($domain, $project->host()) || Serp::isUgc($domain)) {
+                if ($domain === '' || Serp::ofOwner($domain, $project->host(), $others) || Serp::isUgc($domain)) {
                     continue;
                 }
 

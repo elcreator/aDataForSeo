@@ -44,13 +44,13 @@ it('advertises every supported argument with its schema type and required flag',
 
     expect((new $class())->schema($schema))->toBe($properties);
 })->with([
-    'apply overrides' => [ApplyFixTool::class, ['issue' => 'integer', 'fields' => 'object', 'new_url' => 'string', 'preview' => 'boolean'], 'issue'],
-    'estimate options' => [EstimateTool::class, ['kind' => 'string', 'options' => 'object'], 'kind'],
-    'draft inputs' => [CreateDraftTool::class, ['target' => 'integer', 'parent' => 'integer', 'pagetitle' => 'string', 'preview' => 'boolean'], 'target'],
-    'matrix filters' => [MatrixTool::class, ['country' => 'string', 'lang' => 'string', 'tier' => 'string', 'status' => 'string'], ''],
-    'SERP target' => [SerpTool::class, ['target' => 'integer'], 'target'],
-    'start options' => [StartJobTool::class, ['kind' => 'string', 'options' => 'object'], 'kind'],
-    'undo id' => [UndoChangeTool::class, ['change' => 'integer'], 'change'],
+    'apply overrides' => [ApplyFixTool::class, ['issue' => 'integer', 'fields' => 'object', 'new_url' => 'string', 'preview' => 'boolean', 'site' => 'string'], 'issue'],
+    'estimate options' => [EstimateTool::class, ['kind' => 'string', 'options' => 'object', 'site' => 'string'], 'kind'],
+    'draft inputs' => [CreateDraftTool::class, ['target' => 'integer', 'parent' => 'integer', 'pagetitle' => 'string', 'preview' => 'boolean', 'site' => 'string'], 'target'],
+    'matrix filters' => [MatrixTool::class, ['country' => 'string', 'lang' => 'string', 'tier' => 'string', 'status' => 'string', 'site' => 'string'], ''],
+    'SERP target' => [SerpTool::class, ['target' => 'integer', 'site' => 'string'], 'target'],
+    'start options' => [StartJobTool::class, ['kind' => 'string', 'options' => 'object', 'site' => 'string'], 'kind'],
+    'undo id' => [UndoChangeTool::class, ['change' => 'integer', 'site' => 'string'], 'change'],
 ]);
 
 it('advertises the saved reports as read-only with structured results', function (string $class, array $fields) {
