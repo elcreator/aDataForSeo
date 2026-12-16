@@ -65,7 +65,7 @@ final class SeoFieldsHint
         $attrs = ' data-adfs-lang="' . $e($lang) . '"';
 
         if ($ai !== null) {
-            $attrs .= ' data-url="' . $e(Manager::moduleUrl()) . '" data-token="' . $e(self::csrfToken()) . '"'
+            $attrs .= ' data-url="' . $e(Manager::moduleUrl()) . '" data-site="' . $e((string) $project->domain_key) . '" data-token="' . $e(self::csrfToken()) . '"'
                 . ' data-t-price="' . $t('ui_writer_price', ['count' => GatewayWriter::VARIANTS, 'price' => ':price']) . '"'
                 . ' data-t-writing="' . $t('ui_writer_writing') . '" data-t-use="' . $t('ui_writer_use') . '"'
                 . ' data-t-note="' . $t('ui_writer_note') . '" data-t-cost="' . $t('ui_writer_cost', ['cost' => ':cost']) . '"'
@@ -243,7 +243,7 @@ final class SeoFieldsHint
     }
     function el(tag, text, css) { var n = document.createElement(tag); if (text) { n.textContent = text; } if (css) { n.style.cssText = css; } return n; }
     function post(box, path, body) {
-        return fetch(box.getAttribute('data-url') + path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': box.getAttribute('data-token') }, body: JSON.stringify(body) })
+        return fetch(box.getAttribute('data-url') + path + '?site=' + encodeURIComponent(box.getAttribute('data-site')), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': box.getAttribute('data-token') }, body: JSON.stringify(body) })
             .then(function (r) { return r.json(); })
             .catch(function () { return { ok: false, message: box.getAttribute('data-t-error') }; });
     }

@@ -1,6 +1,8 @@
 <?php
 
 use Elcreator\aDataForSeo\Gateway\Client as Gateway;
+use Elcreator\aDataForSeo\Http\Controllers\WriterController;
+use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Listeners\DocumentPanel;
 use Elcreator\aDataForSeo\Listeners\SeoFieldsHint;
@@ -12,6 +14,8 @@ use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Services\Actor;
 use Elcreator\aDataForSeo\Services\Fixes;
 use Elcreator\aDataForSeo\Support\Keys;
+use Illuminate\Database\Capsule\Manager as Capsule;
+use Illuminate\Http\Request;
 
 /**
  * The block under sSeo's own fields (`sSeoFieldsRender`) and the booking of what "Use this"
@@ -65,6 +69,27 @@ it('offers AI variants only when switched on and payable, through the module’s
 
     adfsRevoke(5, 'adataforseo_spend');
     expect(SeoFieldsHint::handle($this->params))->not->toContain('data-adfs-ai data-issue');
+});
+
+it('asks the AI about the site of the document, whichever domain the manager is open on', function () {
+    $shop = adfsDocument('shop-root', ['alias_visible' => 0]);
+    Capsule::table('site_content')->where('id', $this->doc)->update(['parent' => $shop]);
+    Sites::fake([
+        ['key' => 'default', 'domain' => 'main.test', 'resource' => 0, 'site_start' => 999, 'active' => 1],
+        ['key' => 'shop', 'domain' => 'shop.test', 'resource' => $shop, 'site_start' => 998, 'active' => 1],
+    ]);
+    $this->project->forceFill(['domain_key' => 'shop', 'domain' => 'shop.test', 'settings' => ['writer' => 'gateway']])->save();
+    adfsProject(['domain' => 'main.test']);
+    Keys::saveGateway('site', null, 'gw-live-key-0123456789');
+    Gateway::useTransport(new AdfsFakeGateway());
+
+    expect(SeoFieldsHint::handle($this->params))->toContain('data-site="shop"')->toContain("'?site=' + encodeURIComponent");
+
+    $quote = static fn () => (new WriterController())->quote(Request::create('/writer/quote', 'POST', ['target' => Target::query()->value('id')]));
+    expect($quote()->getStatusCode())->toBe(404);
+
+    AdfsTestCore::$request = Request::create('/writer/quote?site=shop', 'POST');
+    expect($quote()->getStatusCode())->toBe(200);
 });
 
 it('steps the old document block aside when sSeo shows ours under its fields', function () {
