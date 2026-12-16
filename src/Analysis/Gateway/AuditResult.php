@@ -2,6 +2,7 @@
 
 namespace Elcreator\aDataForSeo\Analysis\Gateway;
 
+use Elcreator\aDataForSeo\Analysis\AddressVariants;
 use Elcreator\aDataForSeo\Analysis\Audit;
 use Elcreator\aDataForSeo\Analysis\IssueBook;
 use Elcreator\aDataForSeo\Engine\Analyser;
@@ -67,6 +68,7 @@ final class AuditResult extends Analyser
         $blocked = !empty($answer['blocked']);
         $issues = [];
         $other = [];
+        $groups = [];
 
         if ($blocked) {
             $issues[] = ['code' => 'crawl_blocked', 'severity' => 'critical', 'url' => $siteUrl, 'fix' => 'manual', 'details' => ['pages_crawled' => $crawled]];
@@ -88,6 +90,10 @@ final class AuditResult extends Analyser
                 continue;
             }
 
+            if ($code === 'duplicate_title' || $code === 'duplicate_description') {
+                $details['group'] = self::group($groups, $code, (int) ($details['pages'] ?? 1));
+            }
+
             $issues[] = $this->issue($code, $url, $details, (string) ($found['severity'] ?? ''), $map, $siteName, $siteUrl);
         }
 
@@ -96,6 +102,7 @@ final class AuditResult extends Analyser
             $issues[] = ['code' => self::OTHER, 'severity' => 'low', 'url' => (string) $url, 'document_id' => $resource['id'] ?? null, 'fix' => 'manual', 'details' => ['gateway_codes' => array_values(array_unique($codes))]];
         }
 
+        $issues = AddressVariants::withoutRepeats($issues);
         $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'audit', $issues);
         $result = ['pages_crawled' => $crawled, 'blocked' => $blocked, 'findings' => count($issues), 'by_severity' => IssueBook::counts((int) $project->getKey(), 'audit'), 'source' => 'gateway'];
 
@@ -116,6 +123,10 @@ final class AuditResult extends Analyser
             return ['code' => $code, 'severity' => $severity, 'url' => $url . ' → ' . $to, 'document_id' => $resource['id'] ?? null, 'fix' => 'manual', 'details' => ['from' => $url, 'to' => $to, 'status' => $details['status'] ?? null]];
         }
 
+        if ($code === 'internal_redirect') {
+            $code = Audit::redirectCode($url, $map);
+        }
+
         $resource = $map->resolve($url);
         $doc = $resource['id'] ?? null;
         $lang = $resource['lang'] ?? 'base';
@@ -124,8 +135,8 @@ final class AuditResult extends Analyser
 
         return $base + match ($code) {
             'broken_page' => ['code' => $code, 'severity' => $severity, 'fix' => 'redirect', 'details' => ['status' => $details['status'] ?? null, 'suggest' => ['new_url' => Audit::nearestParent($url, $map, $siteUrl)]]],
-            'empty_title', 'title_too_long', 'duplicate_title' => Audit::seo($code, $severity, $doc, $lang, ['meta_title' => $document ? Writer::title($document, $siteName) : ''], array_intersect_key($details, ['length' => 1, 'pages' => 1])),
-            'empty_description', 'duplicate_description' => Audit::seo($code, $severity, $doc, $lang, ['meta_description' => $document ? Writer::description($document) : ''], array_intersect_key($details, ['pages' => 1])),
+            'empty_title', 'title_too_long', 'duplicate_title' => Audit::seo($code, $severity, $doc, $lang, ['meta_title' => $document ? Writer::title($document, $siteName) : ''], array_intersect_key($details, ['length' => 1, 'pages' => 1, 'group' => 1])),
+            'empty_description', 'duplicate_description' => Audit::seo($code, $severity, $doc, $lang, ['meta_description' => $document ? Writer::description($document) : ''], array_intersect_key($details, ['pages' => 1, 'group' => 1])),
             // A suggestion no longer than the title Google saw would not fix anything: then it is manual.
             'title_too_short' => Audit::seo($code, $severity, $doc, $lang, ['meta_title' => self::longer($document ? Writer::title($document, $siteName) : '', (int) ($details['length'] ?? 0))], array_intersect_key($details, ['length' => 1])),
             'bad_canonical' => Audit::seo($code, $severity, $doc, $lang, ['canonical_url' => $url]),
@@ -136,6 +147,27 @@ final class AuditResult extends Analyser
                 : ['code' => $code, 'severity' => $severity, 'fix' => 'manual', 'details' => ['reason' => (string) ($details['reason'] ?? '')]],
             default => ['code' => $code, 'severity' => $severity, 'fix' => 'manual', 'details' => array_intersect_key($details, ['status' => 1, 'to' => 1, 'hops' => 1, 'codes' => 1])],
         };
+    }
+
+    /**
+     * Which pages share one title or description. The gateway names only the size of the group
+     * (`pages`), but lists its pages one after another: a group ends when it is full or when the
+     * size changes.
+     *
+     * @param array<string, array{number: int, size: int, left: int}> $groups the group being filled, by code
+     */
+    private static function group(array &$groups, string $code, int $size): string
+    {
+        $current = $groups[$code] ?? ['number' => 0, 'size' => 0, 'left' => 0];
+
+        if ($current['left'] < 1 || $current['size'] !== $size) {
+            $current = ['number' => $current['number'] + 1, 'size' => $size, 'left' => $size];
+        }
+
+        $current['left']--;
+        $groups[$code] = $current;
+
+        return (string) $current['number'];
     }
 
     private static function longer(string $suggested, int $current): string

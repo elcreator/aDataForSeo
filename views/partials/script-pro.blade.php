@@ -41,7 +41,7 @@
                 return h('tr', null, [
                     h('td', null, tg.tier ? badge(tg.tier, tg.tier) : h('span', { 'class': 'sx-muted', text: tg.measured ? '' : t('ui_not_measured') })),
                     h('td', null, [h('b', { text: [tg.geo || t('ui_whole_country'), tg.deal, tg.type].filter(Boolean).join(' · ') }), h('span', { 'class': 'sx-muted', text: ' ' + tg.country + '/' + tg.lang }),
-                        h('div', { 'class': 'sx-small sx-muted', text: tg.url || tg.proposed_url || '' })]),
+                        h('div', { 'class': 'sx-small sx-muted' }, tg.document_id ? pageLink(tg.url, tg.document_id) : tg.url || tg.proposed_url || '')]),
                     h('td', { text: tg.primary_keyword || '—' }),
                     h('td', { 'class': 'num' }, [num(tg.demand_real), tg.demand_ambiguous ? h('div', { 'class': 'sx-small sx-muted', text: '+' + num(tg.demand_ambiguous) + ' ' + t('ui_ambiguous') }) : null, tg.demand_origin ? h('div', { 'class': 'sx-small sx-muted', text: '+' + num(tg.demand_origin) + ' ' + t('ui_origin') }) : null]),
                     h('td', { 'class': 'num' }, [num(tg.demand_raw), tg.ratio && tg.ratio > 1.05 ? h('div', { 'class': 'sx-small sx-muted', text: '×' + tg.ratio }) : null]),
@@ -171,7 +171,7 @@
         loading(main, '/issues?status=' + encodeURIComponent(f.status), function (holder, r) {
             if (!r.issues.length) { add(holder, empty('check', t('ui_issues_empty'))); return; }
             add(holder, h('div', { 'class': 'sx-panel' }, table([t('ui_severity'), t('ui_finding'), 'URL', t('ui_status'), ''], r.issues.map(function (i) {
-                return h('tr', null, [h('td', null, badge(t('sev_' + i.severity), i.severity)), h('td', { text: tOr('code_' + i.code, i.code) }), h('td', { 'class': 'sx-small', text: i.url }),
+                return h('tr', null, [h('td', null, badge(t('sev_' + i.severity), i.severity)), h('td', { text: tOr('code_' + i.code, i.code) }), h('td', { 'class': 'sx-small' }, pageLink(i.url, i.document_id)),
                     h('td', null, badge(t('status_' + i.status), i.status)),
                     h('td', null, i.status === 'ignored' ? btn(t('ui_restore'), { small: true, onclick: function () { api('POST', '/issues/' + i.id + '/ignore', { ignore: false }).then(function () { go('issues'); }); } }) : null)]);
             }))));

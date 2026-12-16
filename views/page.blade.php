@@ -78,6 +78,7 @@
     window.ADATAFORSEO = @js([
         'baseUrl' => $baseUrl,
         'csrf' => $csrfToken,
+        'editUrl' => $editUrl ?? \Elcreator\aDataForSeo\Support\Manager::documentUrl(),
         'signup' => $signupUrl,
         'sseoUrl' => $sseoUrl ?? \Elcreator\aDataForSeo\Integrations\SSeo::HOMEPAGE,
         'icons' => $icons ?? [],

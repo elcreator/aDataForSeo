@@ -102,6 +102,8 @@
     .sx-card .sx-why { color: var(--sx-muted); margin: 0; }
     .sx-card ul { margin: 0; padding-left: 1.1rem; font-size: .85rem; }
     .sx-card li { word-break: break-all; }
+    .sx-shell a:not(.sx-btn), .sx-modal a:not(.sx-btn) { color: var(--sx-accent); }
+    .sx-card li:has(> div) + li { margin-top: .4rem; }
     .sx-card-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: auto; }
 
     .sx-runbar { display: flex; gap: .5rem; flex-wrap: wrap; }
@@ -120,9 +122,15 @@
 
     .sx-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .8rem 1rem; }
     .sx-field { display: flex; flex-direction: column; gap: .25rem; }
-    .sx-field label { font-weight: 600; font-size: .85rem; }
+    .sx-field label, .sx-label { font-weight: 600; font-size: .85rem; }
     .sx-field .sx-help { color: var(--sx-muted); font-size: .78rem; }
     .sx-field .sx-err { color: var(--sx-danger); font-size: .78rem; }
+    .sx-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+    .sx-chips:empty { display: none; }
+    .sx-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .3rem .15rem .6rem; border-radius: 999px; background: var(--sx-accent-soft); color: var(--sx-text); font-size: .85rem; }
+    .sx-chip button { font: inherit; display: inline-flex; align-items: center; border: 0; background: none; color: var(--sx-muted); cursor: pointer; padding: .1rem .3rem; border-radius: 999px; }
+    .sx-chip button:hover { color: var(--sx-danger); }
+    .sx-chip button:focus-visible { outline: 2px solid var(--sx-accent); }
     .sx-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     .sx-fieldset legend { font-weight: 600; font-size: .85rem; padding: 0; margin-bottom: .25rem; }
     .sx-radios { display: flex; flex-direction: column; gap: .35rem; }

@@ -68,6 +68,13 @@ final class Audit extends Analyser
                 continue;
             }
 
+            // A redirect has no content of its own: its empty title or description is not a finding.
+            if (!empty($checks['is_redirect']) || ($status >= 300 && $status < 400)) {
+                $issues[] = $base + ['code' => self::redirectCode($url, $map), 'severity' => 'low', 'fix' => 'manual', 'details' => ['status' => $status]];
+
+                continue;
+            }
+
             $document = $doc !== null ? Writer::document($doc) : null;
             $title = trim((string) ($meta['title'] ?? ''));
             $description = trim((string) ($meta['description'] ?? ''));
@@ -99,15 +106,11 @@ final class Audit extends Analyser
             if (!empty($checks['is_orphan_page'])) {
                 $issues[] = $base + ['code' => 'orphan_page', 'severity' => 'low', 'fix' => 'manual', 'details' => []];
             }
-
-            if (!empty($checks['is_redirect']) && $status >= 300 && $status < 400) {
-                $issues[] = $base + ['code' => 'internal_redirect', 'severity' => 'low', 'fix' => 'manual', 'details' => ['status' => $status]];
-            }
         }
 
         foreach (['dup_title' => 'duplicate_title', 'dup_description' => 'duplicate_description'] as $stepName => $code) {
             foreach (Runtime::okTasks($rt->responses($stepName)) as $task) {
-                foreach (\Elcreator\aDataForSeo\Api\Response::itemsOf($task) as $group) {
+                foreach (\Elcreator\aDataForSeo\Api\Response::itemsOf($task) as $number => $group) {
                     $shared = (string) ($group['accumulator'] ?? '');
 
                     foreach ((array) ($group['pages'] ?? []) as $page) {
@@ -119,7 +122,7 @@ final class Audit extends Analyser
                             : ['meta_description' => $document ? Writer::description($document) : ''];
 
                         $issues[] = ['url' => $url, 'document_id' => $resource['id'] ?? null]
-                            + self::seo($code, 'medium', $resource['id'] ?? null, $resource['lang'] ?? 'base', $suggest, ['shared' => $shared, 'pages' => count((array) $group['pages'])]);
+                            + self::seo($code, 'medium', $resource['id'] ?? null, $resource['lang'] ?? 'base', $suggest, ['shared' => $shared, 'pages' => count((array) $group['pages']), 'group' => (string) ($number + 1)]);
                     }
                 }
             }
@@ -161,6 +164,7 @@ final class Audit extends Analyser
             }
         }
 
+        $issues = AddressVariants::withoutRepeats($issues);
         $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'audit', $issues);
         $result = ['pages_crawled' => $crawled, 'blocked' => $blocked, 'findings' => count($issues), 'by_severity' => IssueBook::counts((int) $project->getKey(), 'audit')];
 
@@ -178,6 +182,20 @@ final class Audit extends Analyser
             'fix' => $doc !== null && $suggest !== [] ? 'seo_fields' : 'manual',
             'details' => $details + ['suggest' => $suggest, 'lang' => $lang],
         ];
+    }
+
+    /**
+     * A redirect the CMS makes itself is not a wrong link: with `seostrict` every address that
+     * differs from the document's own only by the closing slash is sent to the document's own.
+     */
+    public static function redirectCode(string $url, UrlMap $map): string
+    {
+        // The CMS keeps the query string when it redirects, so `?page=2` does not matter here.
+        $url = (string) preg_replace('/[?#].*$/s', '', $url);
+        $own = (string) ($map->resolve($url)['url'] ?? '');
+        $slashOnly = $own !== $url && rtrim($own, '/') === rtrim($url, '/');
+
+        return $slashOnly && (bool) evo()->getConfig('seostrict', false) ? 'slash_redirect' : 'internal_redirect';
     }
 
     /** Where a dead URL should go: the closest parent path that is a live document, else the home page. */

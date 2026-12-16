@@ -9,6 +9,7 @@ use Elcreator\aDataForSeo\Models\Keyword;
 use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Support\Lang;
+use Illuminate\Support\Collection;
 
 /**
  * The home page: one card per finding, sorted by expected effect — what is
@@ -22,42 +23,39 @@ final class Cards
         'seo_fields' => 'easy', 'redirect' => 'easy', 'draft' => 'medium', 'manual' => 'hard',
     ];
 
+    /** Codes whose by-hand instruction does not take a developer. */
+    private const EFFORT_BY_CODE = ['slash_redirect' => 'easy'];
+
+    /**
+     * Findings about several pages at once. Only the pages of one group share the value, so the
+     * groups stay whole: one card per code, whatever the fix of each page is.
+     */
+    private const GROUPED = ['duplicate_title', 'duplicate_description'];
+
     private const SAMPLE = 8;
 
     /** @return array<int, array<string, mixed>> */
     public static function for(Project $project): array
     {
         $cards = [];
-        $weights = IssueBook::SEVERITIES;
 
         $groups = Issue::query()->where('project_id', $project->getKey())->where('status', Issue::OPEN)
+            ->whereNotIn('code', self::GROUPED)
             ->selectRaw('code, severity, fix, COUNT(*) as n')->groupBy('code', 'severity', 'fix')->get();
 
         foreach ($groups as $group) {
             $items = Issue::query()->where('project_id', $project->getKey())->where('status', Issue::OPEN)
-                ->where('code', $group->code)->where('severity', $group->severity)
+                ->where('code', $group->code)->where('severity', $group->severity)->where('fix', $group->fix)
                 ->orderBy('id')->limit(self::SAMPLE)->get();
-            $fix = (string) ($group->fix ?: 'manual');
-            $n = (int) $group->n;
+            $cards[] = self::issueCard((string) $group->code, (string) $group->severity, (string) ($group->fix ?: 'manual'), (int) $group->n, $items);
+        }
 
-            $cards[] = [
-                'type' => 'issue',
-                'code' => (string) $group->code,
-                'severity' => (string) $group->severity,
-                'count' => $n,
-                'fix' => $fix,
-                'effort' => self::EFFORT[$fix] ?? 'hard',
-                'title' => Lang::get('aDataForSeo::global.card_' . $group->code . '_title', ['n' => $n]),
-                'why' => Lang::get('aDataForSeo::global.card_' . $group->code . '_why'),
-                'effect' => ($weights[(string) $group->severity] ?? 1) * 1000 + min(999, $n * 10),
-                'items' => $items->map(static fn (Issue $i) => [
-                    'id' => (int) $i->getKey(),
-                    'url' => $i->url,
-                    'document_id' => $i->document_id,
-                    'fix' => $i->fix,
-                    'details' => $i->details,
-                ])->all(),
-            ];
+        $shared = Issue::query()->where('project_id', $project->getKey())->where('status', Issue::OPEN)
+            ->whereIn('code', self::GROUPED)->orderBy('id')->get()
+            ->groupBy(static fn (Issue $i) => $i->code . '|' . $i->severity);
+
+        foreach ($shared as $issues) {
+            $cards[] = self::groupedCard($issues);
         }
 
         foreach (Target::query()->where('project_id', $project->getKey())->where('tier', 'P1')
@@ -83,6 +81,54 @@ final class Cards
         usort($cards, static fn ($a, $b) => $b['effect'] <=> $a['effect']);
 
         return $cards;
+    }
+
+    /** @param Collection<int, Issue> $items the sample shown on the card */
+    private static function issueCard(string $code, string $severity, string $fix, int $n, Collection $items): array
+    {
+        return [
+            'type' => 'issue',
+            'code' => $code,
+            'severity' => $severity,
+            'count' => $n,
+            'fix' => $fix,
+            'effort' => self::EFFORT_BY_CODE[$code] ?? self::EFFORT[$fix] ?? 'hard',
+            'title' => Lang::get('aDataForSeo::global.card_' . $code . '_title', ['n' => $n]),
+            'why' => Lang::get('aDataForSeo::global.card_' . $code . '_why'),
+            'effect' => (IssueBook::SEVERITIES[$severity] ?? 1) * 1000 + min(999, $n * 10),
+            'items' => $items->map(static fn (Issue $i) => [
+                'id' => (int) $i->getKey(),
+                'url' => $i->url,
+                'document_id' => $i->document_id,
+                'fix' => $i->fix,
+                'details' => $i->details,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * One card with its pages in groups; `groups` names the items of each group by issue id. A
+     * finding stored before groups were recorded stands alone until the next audit.
+     *
+     * @param Collection<int, Issue> $issues open findings of one code and severity
+     */
+    private static function groupedCard(Collection $issues): array
+    {
+        $groups = $issues->groupBy(static fn (Issue $i) => $i->detail('group') !== null ? 'g' . $i->detail('group') : 'i' . $i->getKey());
+        $items = new Collection();
+        $shown = [];
+
+        foreach ($groups->take(self::SAMPLE) as $group) {
+            // The pages with a button first: changing one of them can be all the group needs.
+            $sample = $group->sortBy(static fn (Issue $i) => ($i->fix ?: 'manual') === 'manual' ? 1 : 0)->take(self::SAMPLE)->values();
+            $items = $items->concat($sample);
+            $shown[] = ['count' => $group->count(), 'items' => $sample->map(static fn (Issue $i) => (int) $i->getKey())->all()];
+        }
+
+        $fixable = $issues->first(static fn (Issue $i) => ($i->fix ?: 'manual') !== 'manual');
+        $first = $issues->first();
+
+        return self::issueCard((string) $first->code, (string) $first->severity, (string) ($fixable?->fix ?? 'manual'), $issues->count(), $items) + ['groups' => $shown];
     }
 
     /** What the empty home page says: nothing run yet, or running, or all clear. */

@@ -76,6 +76,12 @@
         if (o.onclick) { b.addEventListener('click', function () { o.onclick(b); }); }
         return b;
     }
+    /** A document opens in the manager's editor (a manager tab when tabs are on), any other address on the site itself. */
+    function pageLink(url, documentId) {
+        if (documentId) { return h('a', { href: CFG.editUrl + encodeURIComponent(documentId), target: 'main', title: t('ui_edit_document', { id: documentId }), text: url || '#' + documentId }); }
+        if (/^https?:\/\/\S+$/i.test(String(url || ''))) { return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: url }); }
+        return h('span', { text: url || '—' });
+    }
     function badge(text, kind) { return h('span', { 'class': 'sx-badge' + (kind ? ' is-' + kind : ''), text: text }); }
     function num(n) { if (n === null || n === undefined) { return '—'; } try { return new Intl.NumberFormat(LANG).format(Number(n)); } catch (e) { return String(n); } }
     /** US dollars with a DataForSEO account, euros through ai.artur.work: a figure is shown in the currency it was booked in. */
@@ -151,6 +157,48 @@
         var s = h('select');
         options.forEach(function (o) { var opt = h('option', { value: o[0], text: o[1] }); if (String(o[0]) === String(value)) { opt.selected = true; } add(s, opt); });
         return s;
+    }
+    /** "DE" → "Germany", "cs" → "Czech", in the manager's language; the code itself where the browser cannot say. */
+    function nameOf(type, code) {
+        try { return new Intl.DisplayNames([LANG], { type: type }).of(code) || code; } catch (e) { return code; }
+    }
+    function byName(a, b) { return a[1].localeCompare(b[1], LANG); }
+    /** Countries the server knows the location of, plus the one saved. */
+    function countrySelect(value) {
+        var codes = Object.keys(S.boot.countries || {}).map(function (c) { return c.toUpperCase(); });
+        value = String(value || '').toUpperCase();
+        if (value && codes.indexOf(value) < 0) { codes.push(value); }
+        return select(codes.map(function (c) { return [c, nameOf('region', c)]; }).sort(byName), value);
+    }
+    /**
+     * Languages in an order that matters (the first is the main one): what is chosen as chips, the
+     * rest in a dropdown. `.value` is a list of codes; a saved code the list does not know is kept.
+     * Not a <label>: a click on it would press the first chip's remove button.
+     */
+    function languagePicker(label, value, help) {
+        var chosen = (value || []).slice();
+        var chips = h('div', { 'class': 'sx-chips' });
+        var more = h('select', { 'aria-label': label + ': ' + t('ui_language_add') });
+        var paint = function () {
+            clear(chips);
+            chosen.forEach(function (code) {
+                var name = nameOf('language', code);
+                add(chips, h('span', { 'class': 'sx-chip' }, [name, h('button', { type: 'button', title: t('ui_language_remove', { name: name }), 'aria-label': t('ui_language_remove', { name: name }), onclick: function () {
+                    chosen = chosen.filter(function (c) { return c !== code; });
+                    paint();
+                    more.focus();
+                } }, icon('times'))]));
+            });
+            clear(more);
+            add(more, h('option', { value: '', text: t('ui_language_add') }));
+            (S.boot.languages || []).filter(function (c) { return chosen.indexOf(c) < 0; }).map(function (c) { return [c, nameOf('language', c)]; }).sort(byName)
+                .forEach(function (o) { add(more, h('option', { value: o[0], text: o[1] })); });
+        };
+        more.addEventListener('change', function () { if (more.value) { chosen.push(more.value); paint(); } });
+        paint();
+        var group = h('div', { 'class': 'sx-field', role: 'group', 'aria-label': label }, [h('span', { 'class': 'sx-label', text: label }), chips, more, help ? h('span', { 'class': 'sx-help', text: help }) : null]);
+        Object.defineProperty(group, 'value', { get: function () { return chosen.slice(); }, set: function (v) { chosen = (v || []).slice(); paint(); } });
+        return group;
     }
     /**
      * A radio group as a fieldset with a legend; `.value` reads and sets the

@@ -66,16 +66,15 @@
         var market = (project.markets || [])[0] || { country: 'US', languages: ['en'], geo: [] };
 
         if (w.step === 2) {
-            var countries = Object.keys(S.boot.countries || {}).sort().map(function (c) { return [c.toUpperCase(), c.toUpperCase()]; });
-            var country = select(countries, market.country);
-            var languages = input('text', (market.languages || []).join(', '));
+            var country = countrySelect(market.country);
+            var languages = languagePicker(t('field_languages'), market.languages, t('ui_languages_help'));
             var places = h('textarea', { rows: 4, text: (market.geo || []).map(function (g) { return placeLine(g); }).join('\n') });
             country.addEventListener('change', function () {
                 var c = (S.boot.countries || {})[country.value.toLowerCase()];
-                if (c) { languages.value = c.language; }
+                if (c) { languages.value = [c.language]; }
             });
             add(panel, h('p', { text: t('ui_wiz_markets_help') }));
-            add(panel, h('div', { 'class': 'sx-form' }, [field(t('field_country'), country), field(t('field_languages'), languages, t('ui_languages_help'))]));
+            add(panel, h('div', { 'class': 'sx-form' }, [field(t('field_country'), country), languages]));
             add(panel, field(t('field_places'), places, t('ui_places_help')));
             add(panel, err);
             add(panel, h('div', { 'class': 'sx-toolbar' }, [btn(t('ui_back'), { onclick: function () { w.step = 1; R.wizard(); } }), btn(t('ui_next'), { primary: true, icon: 'arrow-right', onclick: function () {
@@ -213,8 +212,19 @@
             return el;
         }
         var list = h('ul');
-        (c.items || []).forEach(function (i) { add(list, h('li', null, [i.url || '—', i.document_id ? h('span', { 'class': 'sx-muted', text: ' #' + i.document_id }) : null])); });
-        if (c.count > (c.items || []).length) { add(list, h('li', { 'class': 'sx-muted', text: t('ui_and_more', { n: c.count - c.items.length }) })); }
+        var address = function (i) { return [pageLink(i.url, i.document_id), i.document_id ? h('span', { 'class': 'sx-muted', text: ' #' + i.document_id }) : null]; };
+        if (c.groups) {
+            // One bullet per group of pages that share the value, one address per line.
+            c.groups.forEach(function (g) {
+                var li = h('li', null, c.items.filter(function (i) { return g.items.indexOf(i.id) >= 0; }).map(function (i) { return h('div', null, address(i)); }));
+                if (g.count > g.items.length) { add(li, h('div', { 'class': 'sx-muted', text: t('ui_and_more', { n: g.count - g.items.length }) })); }
+                add(list, li);
+            });
+        } else {
+            (c.items || []).forEach(function (i) { add(list, h('li', null, address(i))); });
+        }
+        var listed = c.groups ? c.groups.reduce(function (n, g) { return n + g.count; }, 0) : (c.items || []).length;
+        if (c.count > listed) { add(list, h('li', { 'class': 'sx-muted', text: t('ui_and_more', { n: c.count - listed }) })); }
         add(el, list);
         var first = (c.items || [])[0];
         add(el, h('div', { 'class': 'sx-card-actions' }, [
@@ -229,7 +239,7 @@
         var item = c.items[index];
         if (!item) { go('home'); return; }
         api('POST', '/issues/' + item.id + '/preview', {}).then(function (r) {
-            var body = [h('p', null, [h('b', { text: item.url })])];
+            var body = [h('p', null, [h('b', null, pageLink(item.url, item.document_id))])];
             if (!r || r.ok === false) { body.push(h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })); }
             var inputs = {};
             if (r && r.ok !== false) {

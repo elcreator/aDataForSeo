@@ -32,6 +32,7 @@ class PageController extends Controller
         return [
             'baseUrl' => $baseUrl,
             'csrfToken' => $csrfToken,
+            'editUrl' => Manager::documentUrl(),
             'signupUrl' => (string) Config::get('api.signup_url', ''),
             'sseoUrl' => \Elcreator\aDataForSeo\Integrations\SSeo::HOMEPAGE,
             // 3.6+: evo-ui's shell and theme; 3.5: the standalone page.

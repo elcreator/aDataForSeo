@@ -31,6 +31,12 @@ final class Projects
         'no' => [2578, 'no'], 'fi' => [2246, 'fi'], 'tr' => [2792, 'tr'], 'il' => [2376, 'he'], 'in' => [2356, 'en'],
     ];
 
+    /** Languages offered on the page: the two-letter ones keyword data exists for. */
+    public const LANGUAGES = [
+        'ar', 'bg', 'bn', 'ca', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fa', 'fi', 'fr', 'gu', 'he', 'hi', 'hr', 'hu', 'id', 'is', 'it', 'ja', 'kn',
+        'ko', 'lt', 'lv', 'ml', 'mr', 'ms', 'nl', 'no', 'pa', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sr', 'sv', 'ta', 'te', 'th', 'tl', 'tr', 'uk', 'ur', 'vi',
+    ];
+
     private const TLD = ['uk' => 'gb', 'com' => 'us', 'net' => 'us', 'org' => 'us', 'io' => 'us', 'eu' => 'de'];
 
     public static function find(string $domainKey = 'default'): ?Project

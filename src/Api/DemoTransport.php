@@ -447,12 +447,23 @@ final class DemoTransport implements Transport
 
             $items[] = ['url' => 'https://' . self::host() . '/old-offers/flat-123', 'status_code' => 404, 'meta' => [], 'checks' => ['is_4xx_code' => true]];
 
+            // One redirect the CMS makes itself (the closing slash) and one somebody has to fix.
+            $slash = isset($pages[1]) ? (str_ends_with($pages[1], '/') ? rtrim($pages[1], '/') : $pages[1] . '/') : null;
+
+            foreach (array_filter([$slash, 'https://' . self::host() . '/old-contacts']) as $url) {
+                $items[] = ['url' => $url, 'status_code' => 301, 'meta' => [], 'checks' => ['is_redirect' => true]];
+            }
+
             return $items;
         }
 
         if ($path === 'on_page/duplicate_tags') {
             if (($task['type'] ?? '') !== 'duplicate_title') {
-                return [];
+                // Two groups of different pages, and one page repeated by its own list pages and tracking links.
+                $list = 'https://' . self::host() . '/offers';
+                $groups = [array_slice($pages, 0, 2), array_slice($pages, 2, 2), [$list, $list . '?page=2', $list . '?utm_source=demo']];
+
+                return array_map(static fn ($urls, $i) => ['accumulator' => 'Shared description ' . ($i + 1), 'total_count' => count($urls), 'pages' => array_map(static fn ($u) => ['url' => $u], $urls)], $groups, array_keys($groups));
             }
 
             $dupes = array_values(array_filter($pages, static fn ($u) => self::hash($u) % 5 === 1));

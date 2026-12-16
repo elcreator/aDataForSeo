@@ -13,6 +13,7 @@ use Elcreator\aDataForSeo\Models\Key;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Services\Actor;
 use Elcreator\aDataForSeo\Services\Exports;
+use Elcreator\aDataForSeo\Services\Projects;
 use Elcreator\aDataForSeo\Services\WorkbenchException;
 use Elcreator\aDataForSeo\Support\Crypt;
 use Elcreator\aDataForSeo\Support\Keys;
@@ -357,7 +358,7 @@ describe('translations', function () {
             $keys[] = 'refusal_' . $r;
         }
 
-        foreach (['not_indexed', 'indexed_not_in_sitemap', 'sitemap_missing', 'nothing_indexed', 'crawl_blocked', 'broken_page', 'server_error', 'empty_title', 'title_too_long', 'title_too_short', 'empty_description', 'no_h1', 'bad_canonical', 'no_canonical', 'duplicate_content', 'bad_hreflang', 'hreflang_no_self', 'orphan_page', 'internal_redirect', 'duplicate_title', 'duplicate_description', 'non_indexable', 'redirect_chain', 'redirect_loop', 'broken_link', 'position_drop', 'competitor_page', 'audit_other'] as $code) {
+        foreach (['not_indexed', 'indexed_not_in_sitemap', 'sitemap_missing', 'nothing_indexed', 'crawl_blocked', 'broken_page', 'server_error', 'empty_title', 'title_too_long', 'title_too_short', 'empty_description', 'no_h1', 'bad_canonical', 'no_canonical', 'duplicate_content', 'bad_hreflang', 'hreflang_no_self', 'orphan_page', 'internal_redirect', 'slash_redirect', 'duplicate_title', 'duplicate_description', 'non_indexable', 'redirect_chain', 'redirect_loop', 'broken_link', 'position_drop', 'competitor_page', 'audit_other'] as $code) {
             array_push($keys, 'code_' . $code, 'card_' . $code . '_title', 'card_' . $code . '_why');
         }
 
@@ -365,7 +366,7 @@ describe('translations', function () {
             $keys[] = 'status_' . $status;
         }
 
-        foreach (['error_kind', 'error_no_targets', 'error_endpoint', 'error_payload', 'error_fix_unknown', 'error_fix_no_document', 'error_fix_nothing', 'error_redirect_root', 'error_explorer_queued', 'error_job_running', 'error_job_state', 'error_sseo_missing', 'error_undo_changed', 'error_redirect_exists', 'error_undo_draft_edited', 'error_draft_exists', 'card_missing_page_why', 'card_needs_locale_why', 'manual_generic', 'manual_target'] as $key) {
+        foreach (['error_kind', 'error_no_targets', 'error_endpoint', 'error_payload', 'error_fix_unknown', 'error_fix_no_document', 'error_fix_nothing', 'error_redirect_root', 'error_explorer_queued', 'error_job_running', 'error_job_state', 'error_sseo_missing', 'error_undo_changed', 'error_redirect_exists', 'error_undo_draft_edited', 'error_draft_exists', 'card_missing_page_why', 'card_needs_locale_why', 'manual_generic', 'manual_target', 'manual_internal_redirect', 'manual_slash_redirect', 'manual_title_too_long', 'manual_duplicate_title', 'manual_duplicate_description'] as $key) {
             $keys[] = $key;
         }
 
@@ -420,6 +421,19 @@ describe('conventions', function () {
             ->and($js)->toMatch("/t\\('ui_need_login'\\)[\\s\\S]{0,200}tryLink\\(\\)/")
             ->and($js)->toMatch("/function tryLink\\(\\)[\\s\\S]{0,300}t\\('ui_try_free'\\)/")
             ->and($js)->toContain("t('ui_affiliate_disclosure')");
+    });
+
+    it('offers countries and languages in dropdowns, in the settings and in the wizard', function () {
+        $views = dirname(__DIR__, 2) . '/views/partials/';
+
+        foreach (['script-home', 'script-settings'] as $file) {
+            expect((string) file_get_contents($views . $file . '.blade.php'))->toContain('countrySelect(market.country)')
+                ->toContain("languagePicker(t('field_languages'), market.languages")->not->toContain("input('text', market.country");
+        }
+
+        // The page offers no country without its language, and no language the server would drop.
+        expect(array_values(array_diff(array_column(Projects::COUNTRIES, 1), Projects::LANGUAGES)))->toBe([])
+            ->and(Projects::LANGUAGES)->each->toMatch('/^[a-z]{2}$/');
     });
 
     it('keeps the layout steady between tabs and every tab reachable', function () {

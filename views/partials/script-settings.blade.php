@@ -159,10 +159,15 @@
             });
         });
         var domain = input('text', p.domain);
-        var country = input('text', market.country, { maxlength: 2 });
-        var languages = input('text', (market.languages || []).join(', '));
+        var country = countrySelect(market.country);
+        var languages = languagePicker(t('field_languages'), market.languages, t('ui_languages_help'));
+        country.addEventListener('change', function () {
+            // The country's own language becomes the main one; the others chosen here stay.
+            var c = (S.boot.countries || {})[country.value.toLowerCase()];
+            if (c) { languages.value = [c.language].concat(languages.value.filter(function (l) { return l !== c.language; })); }
+        });
         var places = h('textarea', { rows: 4, text: (market.geo || []).map(placeLine).join('\n') });
-        var siteLanguages = input('text', (p.site_languages || []).join(', '));
+        var siteLanguages = languagePicker(t('field_site_languages'), p.site_languages, t('ui_site_languages_help'));
         var competitors = input('text', (p.competitors || []).join(', '));
         var seeds = h('textarea', { rows: 3, text: ((p.settings || {}).seeds || []).join('\n') });
         var brands = input('text', ((p.settings || {}).brand_terms || []).join(', '));
@@ -184,8 +189,8 @@
             h('h2', { text: t('ui_project_title') }),
             h('div', { 'class': 'sx-form' }, [
                 mode, field(t('field_domain'), domain),
-                field(t('field_country'), country), field(t('field_languages'), languages, t('ui_languages_help')),
-                field(t('field_site_languages'), siteLanguages, t('ui_site_languages_help')), field(t('field_competitors'), competitors, t('ui_competitors_help')),
+                field(t('field_country'), country), languages,
+                siteLanguages, field(t('field_competitors'), competitors, t('ui_competitors_help')),
                 field(t('field_brand_terms'), brands, t('ui_brand_help')), field(t('field_crawl_pages'), crawl, t('ui_crawl_help'))
             ]),
             field(t('field_places'), places, t('ui_places_help')),

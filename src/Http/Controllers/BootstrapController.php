@@ -53,6 +53,7 @@ class BootstrapController extends Controller
                 'state' => Cards::state($project),
                 'jobs' => Job::query()->where('project_id', $project->getKey())->orderByDesc('id')->limit(20)->get()->map(static fn (Job $j) => Jobs::present($j))->all(),
                 'countries' => array_map(static fn ($c) => ['location_code' => $c[0], 'language' => $c[1]], Projects::COUNTRIES),
+                'languages' => Projects::LANGUAGES,
                 'user_id' => $actor->userId(),
                 'csrf_token' => $this->csrfToken(),
             ];

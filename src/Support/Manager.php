@@ -190,6 +190,12 @@ final class Manager
         return self::managerUrl() . '/modules/' . md5(\Elcreator\aDataForSeo\aDataForSeoServiceProvider::MODULE_NAME) . ($path === '' ? '' : '/' . ltrim($path, '/'));
     }
 
+    /** The manager's document editor, without the id; links to it carry `target="main"`, as the manager's own do. */
+    public static function documentUrl(): string
+    {
+        return self::managerUrl() . '/?a=27&id=';
+    }
+
     private static function managerUrl(): string
     {
         $base = defined('EVO_MANAGER_URL') ? (string) EVO_MANAGER_URL : '';
