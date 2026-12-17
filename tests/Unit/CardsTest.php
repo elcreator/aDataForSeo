@@ -108,11 +108,11 @@ it('tells the CMS’s own closing slash redirect from a link to a moved page', f
     'another host' => ['https://www.example.test/activities', true, 'internal_redirect'],
 ]);
 
-it('does not ask to update links for a closing slash redirect, and still does for a real one', function () {
-    adfsCardIssue($this->project, 'slash_redirect', 'activities', 'manual');
+it('names the setting behind a closing slash redirect', function () {
+    adfsCardIssue($this->project, 'slash_redirect', 'activities', 'manual', ['sources' => [['url' => 'https://example.test/', 'id' => 1]]]);
 
     expect(Manual::instructions('slash_redirect'))->toContain('Use SEO Strict URLs')->not->toBe(Manual::instructions('internal_redirect'))
-        ->and(Manual::instructions('internal_redirect'))->toContain('Update the links')
+        ->and(Manual::instructions('internal_redirect'))->toContain('Linked from')
         ->and(Cards::for($this->project)[0]['effort'])->toBe('easy');
 });
 

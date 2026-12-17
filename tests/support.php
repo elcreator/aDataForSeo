@@ -145,6 +145,31 @@ function adfsCreateCmsTables(Capsule $capsule): void
         $t->integer('hidemenu')->default(0);
         $t->integer('alias_visible')->default(1);
     });
+    $schema->create('site_templates', function (Blueprint $t) {
+        $t->increments('id');
+        $t->string('templatename', 100)->default('');
+        $t->string('templatealias', 255)->default('');
+        $t->string('templatesource', 10)->default('');
+        $t->text('content')->nullable();
+    });
+    $schema->create('site_htmlsnippets', function (Blueprint $t) {
+        $t->increments('id');
+        $t->string('name', 100)->default('');
+        $t->text('snippet')->nullable();
+        $t->integer('disabled')->default(0);
+    });
+    $schema->create('site_tmplvars', function (Blueprint $t) {
+        $t->increments('id');
+        $t->string('name', 50)->default('');
+        $t->string('caption', 80)->default('');
+        $t->text('default_text')->nullable();
+    });
+    $schema->create('site_tmplvar_contentvalues', function (Blueprint $t) {
+        $t->increments('id');
+        $t->integer('tmplvarid')->default(0);
+        $t->integer('contentid')->default(0);
+        $t->text('value')->nullable();
+    });
     $schema->create('system_cli_tasks', function (Blueprint $t) {
         $t->increments('id');
         $t->string('uuid', 36)->unique();
@@ -178,7 +203,7 @@ function adfsCreateCmsTables(Capsule $capsule): void
 function adfsReset(): void
 {
     foreach (['adfs_changes', 'adfs_issues', 'adfs_rankings', 'adfs_targets', 'adfs_keywords', 'adfs_calls', 'adfs_steps', 'adfs_jobs', 'adfs_keys', 'adfs_projects',
-        'users', 'user_attributes', 'member_groups', 'membergroup_access', 'document_groups', 'role_permissions', 'site_content', 'system_cli_tasks'] as $table) {
+        'users', 'user_attributes', 'member_groups', 'membergroup_access', 'document_groups', 'role_permissions', 'site_content', 'site_templates', 'site_htmlsnippets', 'site_tmplvars', 'site_tmplvar_contentvalues', 'system_cli_tasks'] as $table) {
         if (Schema::hasTable($table)) {
             Capsule::table($table)->delete();
         }
@@ -190,6 +215,7 @@ function adfsReset(): void
     \Elcreator\aDataForSeo\Gateway\Client::useTransport(null);
     Pricing::useTable(DemoTransport::PRICES);
     UrlMap::useProvider(null);
+    \Elcreator\aDataForSeo\Analysis\LinkTracer::useFetcher(static fn () => null);
     SSeo::fake(null);
     Sites::fake(null);
     DemoTransport::answerFor(null);

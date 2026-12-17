@@ -167,6 +167,7 @@ final class Audit extends Analyser
 
         $issues = AddressVariants::withoutRepeats(ClosedPages::without($issues, $map));
         $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'audit', $issues);
+        LinkTracer::run($project, 15);
         $result = ['pages_crawled' => $crawled, 'blocked' => $blocked, 'findings' => count($issues), 'by_severity' => IssueBook::counts((int) $project->getKey(), 'audit')];
 
         return ['output' => $result + $counts, 'result' => ['audit' => $result]];

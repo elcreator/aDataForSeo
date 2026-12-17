@@ -212,7 +212,7 @@
             return el;
         }
         var list = h('ul');
-        var address = function (i) { return [pageLink(i.url, i.edit_id), i.edit_id ? h('span', { 'class': 'sx-muted', text: ' #' + i.edit_id }) : null]; };
+        var address = function (i) { return [pageLink(i.url, i.edit_id), i.edit_id ? h('span', { 'class': 'sx-muted', text: ' #' + i.edit_id }) : null, linkedFrom(i)]; };
         if (c.groups) {
             // One bullet per group of pages that share the value, one address per line.
             c.groups.forEach(function (g) {
@@ -234,16 +234,29 @@
         return el;
     }
 
+    /** What to change for this very page: the field, template or chunk, the line to paste, a link to its editor. */
+    function advice(a) {
+        return h('div', { 'class': 'sx-alert sx-alert-info' }, [h('p', { text: a.text })].concat((a.steps || []).map(function (s) {
+            var url = (CFG.editorUrls || {})[s.open];
+            return h('div', { style: 'margin-top:10px' }, [
+                s.text ? h('p', { text: s.text }) : null,
+                s.code ? h('p', null, h('code', { text: s.code })) : null,
+                url ? h('a', { href: url + encodeURIComponent(s.id), target: 'main', text: s.label }) : null
+            ]);
+        })));
+    }
+
     /** One finding at a time: preview what changes, apply, next. */
     function fixDialog(c, index) {
         var item = c.items[index];
         if (!item) { go('home'); return; }
         api('POST', '/issues/' + item.id + '/preview', {}).then(function (r) {
-            var body = [h('p', null, [h('b', null, pageLink(item.url, item.edit_id))])];
+            var body = [h('p', null, [h('b', null, pageLink(item.url, item.edit_id))]), linkedFrom(item)];
             if (!r || r.ok === false) { body.push(h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })); }
             var inputs = {};
             if (r && r.ok !== false) {
-                if (r.instructions && (r.fix === 'manual' || !r.available)) { body.push(h('div', { 'class': 'sx-alert sx-alert-info', text: r.instructions })); }
+                if (r.advice) { body.push(advice(r.advice)); }
+                else if (r.instructions && (r.fix === 'manual' || !r.available)) { body.push(h('div', { 'class': 'sx-alert sx-alert-info', text: r.instructions })); }
                 if (r.fix !== 'manual' && !r.available) { body.push(sseoMissing()); }
                 (r.changes || []).forEach(function (ch) {
                     if (ch.target === 'manual') { return; }

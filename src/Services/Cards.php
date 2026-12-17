@@ -3,6 +3,7 @@
 namespace Elcreator\aDataForSeo\Services;
 
 use Elcreator\aDataForSeo\Analysis\IssueBook;
+use Elcreator\aDataForSeo\Analysis\LinkTracer;
 use Elcreator\aDataForSeo\Models\Issue;
 use Elcreator\aDataForSeo\Models\Job;
 use Elcreator\aDataForSeo\Models\Keyword;
@@ -25,7 +26,7 @@ final class Cards
     ];
 
     /** Codes whose by-hand instruction does not take a developer. */
-    private const EFFORT_BY_CODE = ['slash_redirect' => 'easy', 'host_redirect' => 'easy'];
+    private const EFFORT_BY_CODE = ['slash_redirect' => 'easy', 'host_redirect' => 'easy', 'soft_404' => 'medium', 'broken_link' => 'medium', 'internal_redirect' => 'medium', 'no_h1' => 'medium'];
 
     /**
      * Findings about several pages at once. Only the pages of one group share the value, so the
@@ -40,13 +41,15 @@ final class Cards
     {
         $cards = [];
 
-        $groups = Issue::query()->where('project_id', $project->getKey())->where('status', Issue::OPEN)
-            ->whereNotIn('code', self::GROUPED)
+        // A redirect made by a setting is worth a line only with the page that links to the other form.
+        $open = static fn () => Issue::query()->where('project_id', $project->getKey())->where('status', Issue::OPEN)
+            ->where(static fn ($q) => $q->whereNotIn('code', LinkTracer::BY_SETTING)->orWhere('details', 'like', '%"sources":[{%'));
+
+        $groups = $open()->whereNotIn('code', self::GROUPED)
             ->selectRaw('code, severity, fix, COUNT(*) as n')->groupBy('code', 'severity', 'fix')->get();
 
         foreach ($groups as $group) {
-            $items = Issue::query()->where('project_id', $project->getKey())->where('status', Issue::OPEN)
-                ->where('code', $group->code)->where('severity', $group->severity)->where('fix', $group->fix)
+            $items = $open()->where('code', $group->code)->where('severity', $group->severity)->where('fix', $group->fix)
                 ->orderBy('id')->limit(self::SAMPLE)->get();
             $cards[] = self::issueCard((string) $group->code, (string) $group->severity, (string) ($group->fix ?: 'manual'), (int) $group->n, $items);
         }
@@ -111,6 +114,7 @@ final class Cards
             'effect' => (IssueBook::SEVERITIES[$severity] ?? 1) * 1000 + min(999, $n * 10),
             'items' => $items->map(static fn (Issue $i) => [
                 'id' => (int) $i->getKey(),
+                'code' => $i->code,
                 'url' => $i->url,
                 'document_id' => $i->document_id,
                 'fix' => $i->fix,

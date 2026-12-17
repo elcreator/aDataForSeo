@@ -11,6 +11,10 @@ the findings about search; broken links on them are still reported. sSeo's setti
 followed too: its pagination parameter, the parameters it does not index, and the
 protocol and www form it redirects to.
 
+For a link that redirects or leads nowhere, the plugin reads the site's own pages (free, a few
+seconds a minute after an audit) and names the page that holds the link. This needs the CMS
+scheduler (cron) and a server that can open its own site.
+
 ## Several domains (sMultisite)
 
 With [sMultisite](https://github.com/Seiger/sMultisite) installed, the module

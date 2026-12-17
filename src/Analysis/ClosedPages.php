@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class ClosedPages
 {
-    private const FOR_VISITORS = ['broken_page', 'server_error', 'broken_link', 'redirect_loop', 'redirect_chain', 'internal_redirect', 'slash_redirect', 'host_redirect', 'crawl_blocked', 'indexed_not_in_sitemap'];
+    private const FOR_VISITORS = ['broken_page', 'soft_404', 'server_error', 'broken_link', 'redirect_loop', 'redirect_chain', 'internal_redirect', 'slash_redirect', 'host_redirect', 'crawl_blocked', 'indexed_not_in_sitemap'];
 
     /**
      * @param array<int, array<string, mixed>> $issues

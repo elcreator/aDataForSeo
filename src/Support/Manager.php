@@ -196,6 +196,12 @@ final class Manager
         return self::managerUrl() . '/?a=27&id=';
     }
 
+    /** @return array<string, string> the editors a hint may open, without the id */
+    public static function editorUrls(): array
+    {
+        return ['document' => self::documentUrl(), 'template' => self::managerUrl() . '/?a=16&id=', 'chunk' => self::managerUrl() . '/?a=78&id='];
+    }
+
     private static function managerUrl(): string
     {
         $base = defined('EVO_MANAGER_URL') ? (string) EVO_MANAGER_URL : '';

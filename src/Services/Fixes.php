@@ -3,6 +3,7 @@
 namespace Elcreator\aDataForSeo\Services;
 
 use Carbon\Carbon;
+use Elcreator\aDataForSeo\Analysis\HeadingSource;
 use Elcreator\aDataForSeo\Fixes\Fix;
 use Elcreator\aDataForSeo\Fixes\Manual;
 use Elcreator\aDataForSeo\Integrations\SSeo;
@@ -10,6 +11,9 @@ use Elcreator\aDataForSeo\Models\Change;
 use Elcreator\aDataForSeo\Models\Issue;
 use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Target;
+use Elcreator\aDataForSeo\Support\EventLog;
+use Elcreator\aDataForSeo\Support\UrlMap;
+use Throwable;
 
 /**
  * The buttons on the cards: preview, apply, ignore, undo. Nothing changes on
@@ -54,8 +58,23 @@ final class Fixes
             'fix' => $code,
             'available' => $code === 'manual' || SSeo::available() || $code === 'draft',
             'instructions' => Manual::instructions((string) $issue->code),
+            'advice' => $issue->code === 'no_h1' ? self::headingAdvice($issue) : null,
             'changes' => $fix->preview($issue, $this->actor->principal(), $input),
         ];
+    }
+
+    /** The field, template or chunk to change for this very page; null leaves the general instruction. */
+    private static function headingAdvice(Issue $issue): ?array
+    {
+        try {
+            $id = $issue->document_id ?? UrlMap::for(Project::query()->findOrFail($issue->project_id))->documentOf((string) $issue->url);
+
+            return $id === null ? null : HeadingSource::advice((int) $id);
+        } catch (Throwable $e) {
+            EventLog::write('Heading source not read: ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     /** @return Change[] */

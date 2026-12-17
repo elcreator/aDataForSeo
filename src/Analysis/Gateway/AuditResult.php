@@ -6,6 +6,7 @@ use Elcreator\aDataForSeo\Analysis\AddressVariants;
 use Elcreator\aDataForSeo\Analysis\Audit;
 use Elcreator\aDataForSeo\Analysis\ClosedPages;
 use Elcreator\aDataForSeo\Analysis\IssueBook;
+use Elcreator\aDataForSeo\Analysis\LinkTracer;
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
 use Elcreator\aDataForSeo\Models\Step;
@@ -105,6 +106,7 @@ final class AuditResult extends Analyser
 
         $issues = AddressVariants::withoutRepeats(ClosedPages::without($issues, $map));
         $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'audit', $issues);
+        LinkTracer::run($project, 15);
         $result = ['pages_crawled' => $crawled, 'blocked' => $blocked, 'findings' => count($issues), 'by_severity' => IssueBook::counts((int) $project->getKey(), 'audit'), 'source' => 'gateway'];
 
         return ['output' => $result + $counts, 'result' => ['audit' => $result]];

@@ -90,6 +90,19 @@
         if (documentId) { return h('a', { href: CFG.editUrl + encodeURIComponent(documentId), target: 'main', title: t('ui_edit_document', { id: documentId }), text: url || '#' + documentId }); }
         return h('span', { text: url || '—' });
     }
+    /** For a redirecting or missing address: where to link instead, and the pages that hold the link. */
+    var TRACED = ['internal_redirect', 'soft_404', 'broken_page', 'slash_redirect', 'host_redirect'];
+    function linkedFrom(issue) {
+        var d = issue.details || {}, sources = Array.isArray(d.sources) ? d.sources : [];
+        if (TRACED.indexOf(issue.code) < 0) { return null; }
+        var note = function (key) { return h('div', { 'class': 'sx-small sx-muted', text: t(key) }); };
+        return h('div', null, [
+            d.correct ? h('div', { 'class': 'sx-small' }, [h('span', { 'class': 'sx-muted', text: t('ui_correct_address') + ' ' }), h('code', { text: d.correct })]) : null,
+            sources.length ? h('div', { 'class': 'sx-small' }, [h('span', { 'class': 'sx-muted', text: t('ui_linked_from') + ' ' })].concat(sources.map(function (s, n) {
+                return h('span', null, [n ? ', ' : null, pageLink(s.url, s.id), s.id ? h('span', { 'class': 'sx-muted', text: ' #' + s.id }) : null]);
+            }))) : note(!d.traced ? 'ui_linked_from_pending' : Array.isArray(d.sources) ? 'ui_linked_from_none' : 'ui_linked_from_unknown')
+        ]);
+    }
     function badge(text, kind) { return h('span', { 'class': 'sx-badge' + (kind ? ' is-' + kind : ''), text: text }); }
     function num(n) { if (n === null || n === undefined) { return '—'; } try { return new Intl.NumberFormat(LANG).format(Number(n)); } catch (e) { return String(n); } }
     /** US dollars with a DataForSEO account, euros through ai.artur.work: a figure is shown in the currency it was booked in. */

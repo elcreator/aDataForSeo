@@ -3,6 +3,7 @@
 namespace Elcreator\aDataForSeo\Services;
 
 use Carbon\Carbon;
+use Elcreator\aDataForSeo\Analysis\LinkTracer;
 use Elcreator\aDataForSeo\Api\Cache;
 use Elcreator\aDataForSeo\Api\Client;
 use Elcreator\aDataForSeo\Api\Estimate;
@@ -223,12 +224,28 @@ final class Jobs
             $reaped++;
         }
 
-        return [
+        $result = [
             'woken' => $woken,
             'reaped' => $reaped,
             'scheduled' => $this->schedules(),
             'purged' => $this->purge(),
         ] + ['reconciled' => $this->reconcile()];
+
+        $this->traceLinks();
+
+        return $result;
+    }
+
+    /** What the audits left open about redirects and missing pages, a little on every tick. */
+    private function traceLinks(): void
+    {
+        $until = microtime(true) + 15;
+
+        foreach (Project::query()->get() as $project) {
+            if (microtime(true) < $until && Projects::isServed($project)) {
+                LinkTracer::run($project, $until - microtime(true));
+            }
+        }
     }
 
     /** Scheduled jobs run as the manager who enabled the schedule, re-checked now. */
