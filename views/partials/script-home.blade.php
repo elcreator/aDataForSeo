@@ -155,6 +155,8 @@
 
     R.home = function (main) {
         add(main, runBar());
+        add(main, h('div', { id: 'sx-crawl' }));
+        paintCrawl();
         var holder = h('div', null, h('p', { 'class': 'sx-muted', text: t('ui_loading') }));
         add(main, holder);
         api('GET', '/cards').then(function (r) {
@@ -355,6 +357,20 @@
         return ranged ? money(x.estimate, null, currency) + ' – ' + money(x.estimate_high, null, currency) : money(x.estimate, null, currency);
     }
 
+    /** "120 of about 353 pages crawled", or null when the job is not crawling. */
+    function crawlText(j) { return j.crawl ? t('ui_crawled', { done: num(j.crawl.done), of: num(j.crawl.of) }) : null; }
+    function crawlPercent(j) { return j.crawl ? Math.min(99, Math.round(100 * j.crawl.done / Math.max(1, j.crawl.of))) : j.progress; }
+
+    /** The running crawl above the cards; repainted by every poll without redrawing them. */
+    function paintCrawl() {
+        var box = $('sx-crawl');
+        if (!box) { return; }
+        clear(box);
+        S.jobs.filter(function (j) { return j.crawl; }).forEach(function (j) {
+            add(box, h('div', { 'class': 'sx-panel' }, [h('p', null, [h('b', { text: j.kind_label }), ' · ' + crawlText(j)]), h('div', { 'class': 'sx-progress' }, h('div', { style: 'width:' + crawlPercent(j) + '%' }))]));
+        });
+    }
+
     R.jobs = function (main) {
         add(main, runBar());
         if (!S.jobs.length) { add(main, empty('tasks', t('ui_no_jobs'))); return; }
@@ -367,7 +383,7 @@
             return h('tr', null, [
                 h('td', null, [h('b', { text: j.kind_label }), j.trigger !== 'manual' ? h('span', { 'class': 'sx-muted', text: ' · ' + j.trigger }) : null]),
                 h('td', null, [badge(t('status_' + j.status), j.status), j.error ? h('div', { 'class': 'sx-small sx-down', text: j.error }) : null, j.status === 'waiting' && j.wake_at ? h('div', { 'class': 'sx-small sx-muted', text: t('ui_wakes', { when: when(j.wake_at) }) }) : null]),
-                h('td', null, h('div', { 'class': 'sx-progress', title: j.progress + '%' }, h('div', { style: 'width:' + j.progress + '%' }))),
+                h('td', null, [h('div', { 'class': 'sx-progress', title: crawlPercent(j) + '%' }, h('div', { style: 'width:' + crawlPercent(j) + '%' })), j.crawl ? h('div', { 'class': 'sx-small sx-muted', text: crawlText(j) }) : null]),
                 h('td', { 'class': 'num', text: estimateRange(j, j.currency, j.expected_pages), title: j.expected_pages ? t('ui_pages_expected', { n: num(j.expected_pages) }) : null }),
                 h('td', { 'class': 'num', text: money(j.spent, null, j.currency) }),
                 h('td', { 'class': 'sx-small', text: when(j.created_at) }),

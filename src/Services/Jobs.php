@@ -471,6 +471,30 @@ final class Jobs
         @rmdir($path);
     }
 
+    /**
+     * Pages crawled so far of those expected, while a crawl runs. What it found waiting counts too: a site
+     * larger than expected moves the end, and the limit is the end at the latest.
+     *
+     * @return array{done: int, of: int}|null
+     */
+    private static function crawlOf(Job $job): ?array
+    {
+        if (!$job->isActive() || $job->kind !== 'audit') {
+            return null;
+        }
+
+        $step = Step::query()->where('job_id', $job->getKey())->whereIn('kind', ['wait', 'gw_wait'])->where('status', '!=', Step::DONE)->orderBy('seq')->first();
+        $crawl = ($step?->output ?? [])['crawl'] ?? null;
+
+        if (!is_array($crawl)) {
+            return null;
+        }
+
+        $of = max((int) $job->option('expected_pages'), $crawl['crawled'] + $crawl['queued']);
+
+        return ['done' => $crawl['crawled'], 'of' => max($crawl['crawled'], $crawl['limit'] > 0 ? min($crawl['limit'], $of) : $of)];
+    }
+
     public static function present(Job $job, bool $steps = false): array
     {
         $out = [
@@ -484,6 +508,7 @@ final class Jobs
             'estimate' => $job->estimate,
             'estimate_high' => $job->estimate_high,
             'expected_pages' => $job->option('expected_pages'),
+            'crawl' => self::crawlOf($job),
             'spent' => round((float) $job->spent, 6),
             'trigger' => $job->trigger,
             'queue' => $job->queue,

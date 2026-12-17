@@ -45,6 +45,7 @@ it('knows the size of a site before a crawl', function (array $past, ?int $pages
 describe('through the gateway', function () {
     beforeEach(function () {
         $this->project = adfsGatewayProject();
+        $this->project->forceFill(['settings' => ['crawl_pages' => 200]])->save();
         $this->gateway = adfsGateway();
         // 0.0002 a page, the bottom is one page: as the gateway answers.
         $this->gateway->quotes['audit'] = static fn (array $body) => [0.0002, round(0.0002 * $body['maxPages'], 6)];
@@ -157,5 +158,92 @@ describe('index coverage', function () {
     it('keeps the setting in whole hundreds', function () {
         adfsAdmin(1);
         expect((new Projects())->update($this->project, ['settings' => ['coverage_results' => 350]], Actor::for(1))->setting('coverage_results'))->toBe(400);
+    });
+});
+
+describe('how many pages an audit may crawl', function () {
+    it('sizes "the whole site" by the pages known, and takes a chosen number as it is', function (int $site, array $settings, array $options, int $own, int $gateway) {
+        adfsPages($site);
+        $plan = static fn (Project $p, string $class) => (new $class())->build(new Job(['kind' => 'audit', 'options' => $options]), $p, null, Projects::context($p, null, null));
+        $project = adfsProject(['settings' => $settings]);
+
+        expect($plan($project, \Elcreator\aDataForSeo\Engine\Plans\AuditPlan::class)[0]['payload']['tasks'][0]['max_crawl_pages'])->toBe($own)
+            ->and($plan($project, \Elcreator\aDataForSeo\Engine\Plans\GatewayAuditPlan::class)[0]['payload']['body']['maxPages'])->toBe($gateway);
+    })->with([
+        'nothing set' => [60, [], [], 1000, 1000],
+        'the whole site' => [353, ['crawl_pages' => 10000], [], 1059, 1059],
+        'a large site' => [9000, [], [], 10000, 5000],
+        'a number from the settings' => [353, ['crawl_pages' => 6000], [], 6000, 5000],
+        'a number for this run' => [60, [], ['crawl_pages' => 10000], 10000, 5000],
+    ]);
+
+    it('saves from 1 to 10000 pages', function ($given, int $saved) {
+        expect((new Projects())->update(adfsProject(), ['settings' => ['crawl_pages' => $given]], Actor::for(adfsAdmin(1)))->setting('crawl_pages'))->toBe($saved);
+    })->with([[0, 1], [-1, 1], [1, 1], ['350', 350], [9999999, 10000]]);
+
+    it('starts with the default limit without waiting for approval', function () {
+        adfsPages(353);
+        $project = adfsGatewayProject();
+        adfsGateway()->quotes['audit'] = static fn (array $body) => [0.00017, round(0.00017 * $body['maxPages'], 6)];
+        $job = (new Jobs())->start('audit', $project, [], Actor::for(7));
+
+        expect($job->status)->toBe(Job::QUEUED)->and($job->estimate)->toEqualWithDelta(0.06, 0.0001)->and($job->estimate_high)->toEqualWithDelta(0.18, 0.0001);
+    });
+});
+
+describe('a running crawl', function () {
+    it('counts pages through the gateway', function (array $progress, array $shown) {
+        adfsPages(353);
+        $project = adfsGatewayProject();
+        $gateway = adfsGateway(['audit' => ['site' => 'example.test', 'pagesCrawled' => 353, 'blocked' => false, 'issues' => []]]);
+        $gateway->runningPolls = 1;
+        $gateway->progress = $progress;
+        $job = (new Jobs())->start('audit', $project, [], Actor::for(7));
+        (new \Elcreator\aDataForSeo\Engine\Slice())->run($job, 30.0);
+
+        expect(Jobs::present($job->refresh())['crawl'])->toBe($shown);
+
+        $job = adfsDrive($job);
+        expect($job->status)->toBe(Job::DONE, (string) $job->error)->and(Jobs::present($job)['crawl'])->toBeNull();
+    })->with([
+        'as many as expected' => [['pagesCrawled' => 120, 'pagesQueued' => 40, 'maxPages' => 1059], ['done' => 120, 'of' => 353]],
+        'more than expected' => [['pagesCrawled' => 300, 'pagesQueued' => 200, 'maxPages' => 1059], ['done' => 300, 'of' => 500]],
+        'up to the limit' => [['pagesCrawled' => 900, 'pagesQueued' => 800, 'maxPages' => 1059], ['done' => 900, 'of' => 1059]],
+    ]);
+
+    it('counts pages on an own account, and reads a report longer than one answer', function () {
+        adfsPages(1500);
+        \Elcreator\aDataForSeo\Support\Keys::save('site', null, 'login@example.test', 'secret', 'prod');
+        $project = adfsProject();
+        $summary = static fn (string $state, int $done) => adfsEnvelope([adfsTask([['crawl_progress' => $state, 'crawl_status' => ['max_crawl_pages' => 4500, 'pages_in_queue' => 10, 'pages_crawled' => $done]]])]);
+        $polls = 0;
+        $done = false;
+        $offsets = [];
+        $transport = new AdfsFakeTransport([
+            '#user_data$#' => fn () => (new \Elcreator\aDataForSeo\Api\DemoTransport())->send('GET', 'https://x/v3/appendix/user_data', null, [], 1, 1),
+            '#on_page/task_post$#' => fn () => adfsEnvelope([adfsTask([], [], 20100, 0.675, 'crawl-1')], 0.675),
+            '#tasks_ready$#' => function () use (&$polls, &$done) {
+                $done = ++$polls > 1;
+
+                return adfsEnvelope([adfsTask($done ? [['id' => 'crawl-1', 'tag' => 'x']] : [])]);
+            },
+            '#on_page/summary/crawl-1$#' => function () use (&$done, $summary) { return $done ? $summary('finished', 1200) : $summary('in_progress', 700); },
+            '#on_page/pages$#' => function ($method, $path, $tasks) use (&$offsets) {
+                $offsets[] = $tasks[0]['offset'] ?? 0;
+                $from = end($offsets);
+
+                return adfsEnvelope([adfsTask([['items' => array_map(static fn ($i) => ['url' => 'https://example.test/' . $i . '/', 'status_code' => 200, 'meta' => ['title' => 'A page with a good title ' . $i, 'description' => 'd']], range($from + 1, min(1200, $from + 1000)))]])]);
+            },
+            '#on_page/#' => fn () => adfsEnvelope([adfsTask([['items' => []]])]),
+        ]);
+        \Elcreator\aDataForSeo\Api\Client::useTransport($transport);
+        $job = (new Jobs())->start('audit', $project, [], Actor::for(adfsUser(7)));
+        $job = $job->status === Job::AWAITING_APPROVAL ? (new Jobs())->approve($job, Actor::for(7)) : $job;
+        (new \Elcreator\aDataForSeo\Engine\Slice())->run($job, 30.0);
+
+        expect(Jobs::present($job->refresh())['crawl'])->toBe(['done' => 700, 'of' => 1500]);
+
+        $job = adfsDrive($job);
+        expect($job->status)->toBe(Job::DONE, (string) $job->error)->and($offsets)->toBe([0, 1000])->and($job->result['audit']['pages_crawled'])->toBe(1200);
     });
 });

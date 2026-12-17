@@ -426,7 +426,7 @@ final class DemoTransport implements Transport
     {
         $pages = count($this->sitePages());
 
-        return ['crawl_progress' => 'finished', 'crawl_status' => ['max_crawl_pages' => 200, 'pages_in_queue' => 0, 'pages_crawled' => $pages],
+        return ['crawl_progress' => 'finished', 'crawl_status' => ['max_crawl_pages' => (int) (self::state()[$id]['data']['max_crawl_pages'] ?? 200), 'pages_in_queue' => 0, 'pages_crawled' => $pages],
             'domain_info' => ['name' => self::host(), 'cms' => 'Evolution CMS', 'ip' => '127.0.0.1'], 'page_metrics' => ['onpage_score' => 82.5]];
     }
 

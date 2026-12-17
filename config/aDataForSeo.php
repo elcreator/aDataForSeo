@@ -66,8 +66,8 @@ return [
         'coverage_pages' => 3,
         'history_days' => 180,
         'max_attempts' => 5,
-        // OnPage crawl size when the job does not say.
-        'crawl_pages' => 200,
+        // The most pages an audit may crawl; 10000 means the whole site.
+        'crawl_pages' => 10000,
         // Targets checked by one difficulty job.
         'serp_checks' => 60,
     ],

@@ -173,7 +173,7 @@
         var competitors = input('text', (p.competitors || []).join(', '));
         var seeds = h('textarea', { rows: 3, text: ((p.settings || {}).seeds || []).join('\n') });
         var brands = input('text', ((p.settings || {}).brand_terms || []).join(', '));
-        var crawl = input('number', (p.settings || {}).crawl_pages || 200, { min: '10', max: '10000' });
+        var crawl = input('number', (p.settings || {}).crawl_pages || 10000, { min: '1', max: '10000' });
         var results = input('number', (p.settings || {}).coverage_results || 300, { min: '100', max: '1000', step: '100' });
         var writer = radios(t('field_writer'), [['template', t('ui_writer_template'), t('ui_writer_template_help')], ['gateway', t('ui_writer_gateway'), t('ui_writer_gateway_help')]], (p.settings || {}).writer === 'gateway' ? 'gateway' : 'template');
         var own = p.budget.own || {};

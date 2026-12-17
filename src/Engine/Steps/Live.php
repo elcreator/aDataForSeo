@@ -21,6 +21,8 @@ use Elcreator\aDataForSeo\Models\Step;
  */
 final class Live extends StepRunner
 {
+    private const PAGED_MAX = 10000;
+
     public function run(Step $step, Runtime $rt): Outcome
     {
         $ref = $step->param('ref') !== null ? self::firstId($rt->step((string) $step->param('ref'))) : null;
@@ -44,7 +46,16 @@ final class Live extends StepRunner
             return Outcome::skipped();
         }
 
-        foreach ($list as $i => $task) {
+        // A report longer than one answer: the same question with the next offset, until an answer is not full.
+        $size = $step->param('paged', false) ? (int) ($list[0]['limit'] ?? 0) : 0;
+
+        for ($i = 0; $i < count($list); $i++) {
+            $task = $list[$i];
+
+            if ($size > 0 && ($i + 1) * $size < self::PAGED_MAX && !(($step->output ?? [])['last_page'] ?? false)) {
+                $list[$i + 1] = ['offset' => ($i + 1) * $size] + $task;
+            }
+
             if (isset($responses[(string) $i]) || isset($errors[(string) $i])) {
                 continue;
             }
@@ -62,11 +73,17 @@ final class Live extends StepRunner
             if ($response->ok()) {
                 $responses[(string) $i] = $rt->store($step, $response, (string) $i);
 
+                if ($size > 0 && count($response->items()) < $size) {
+                    $list = array_slice($list, 0, $i + 1);
+                    self::saveOutput($step, ['last_page' => true]);
+                }
+
                 if (str_starts_with($step->endpoint, 'on_page/summary') && !$response->cached && $ref !== null) {
                     self::takeCrawlRefund($rt, $rt->step((string) $step->param('ref')), $ref, (array) ($response->task()['result'][0] ?? []));
                 }
             } else {
                 $first = $response->task();
+                $list = $size > 0 ? array_slice($list, 0, $i + 1) : $list;
                 $errors[(string) $i] = ['code' => (int) ($first['status_code'] ?? 0), 'message' => mb_substr((string) ($first['status_message'] ?? ''), 0, 200)];
             }
 

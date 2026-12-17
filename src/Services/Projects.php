@@ -359,7 +359,7 @@ final class Projects
         }
 
         if (isset($input['crawl_pages']) && is_numeric($input['crawl_pages'])) {
-            $out['crawl_pages'] = max(10, min(10000, (int) $input['crawl_pages']));
+            $out['crawl_pages'] = max(1, min(10000, (int) $input['crawl_pages']));
         }
 
         if (isset($input['coverage_results']) && is_numeric($input['coverage_results'])) {

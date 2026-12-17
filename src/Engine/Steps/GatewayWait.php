@@ -44,9 +44,11 @@ final class GatewayWait extends StepRunner
         if ($state !== 'done') {
             $step->polls++;
             $step->save();
+            $progress = (array) ($task['progress'] ?? []);
+            self::saveCrawl($step, $progress['pagesCrawled'] ?? null, $progress['pagesQueued'] ?? 0, $progress['maxPages'] ?? 0);
             $rt->report('waiting', (int) $rt->job->progress, 'ai.artur.work');
 
-            return Outcome::waitUntil(Carbon::now()->addSeconds(self::backoff($step->polls)));
+            return Outcome::waitUntil(Carbon::now()->addSeconds($progress === [] ? self::backoff($step->polls) : min(60, self::backoff($step->polls))));
         }
 
         if (!empty($task['expired']) || !is_array($task['result'] ?? null)) {

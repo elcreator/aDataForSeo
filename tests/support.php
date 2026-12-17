@@ -481,6 +481,8 @@ final class AdfsFakeGateway implements Transport
     public array $results = [];
 
     public array $quotes = [];
+    /** What a running audit says about its crawl. */
+    public ?array $progress = null;
 
     public array $charged = [];
 
@@ -581,7 +583,7 @@ final class AdfsFakeGateway implements Transport
             $task['polls']++;
 
             if ($task['polls'] <= $this->runningPolls) {
-                return [200, json_encode(['taskId' => $task['id'], 'operation' => 'seo.' . $task['op'], 'state' => 'running'])];
+                return [200, json_encode(['taskId' => $task['id'], 'operation' => 'seo.' . $task['op'], 'state' => 'running'] + ($this->progress === null ? [] : ['progress' => $this->progress]))];
             }
 
             if ($this->failed) {

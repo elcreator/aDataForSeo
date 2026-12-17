@@ -40,6 +40,14 @@ abstract class StepRunner
         $step->save();
     }
 
+    /** How far a crawl is, for the job list. */
+    protected static function saveCrawl(Step $step, mixed $crawled, mixed $queued, mixed $limit): void
+    {
+        if (is_numeric($crawled)) {
+            self::saveOutput($step, ['crawl' => ['crawled' => (int) $crawled, 'queued' => (int) $queued, 'limit' => (int) $limit]]);
+        }
+    }
+
     /** Replace `{id}` / `$ref` placeholders with the first DataForSEO id of the referenced post step. */
     protected static function resolveRef(mixed $value, ?string $id): mixed
     {

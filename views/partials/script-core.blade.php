@@ -464,6 +464,7 @@
             var finished = S.jobs.some(function (j) { return before[j.uuid] && before[j.uuid] !== j.status && j.finished; });
             paintTabs();
             paintQueue();
+            paintCrawl();
             if (finished) { live(t('ui_job_finished')); reloadBoot(); }
             else if (S.tab === 'jobs') { go('jobs'); }
             kick();

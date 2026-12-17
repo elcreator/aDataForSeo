@@ -9,7 +9,10 @@
   approval; after the first run the estimate is calibrated from the ledger.
 - **An audit is priced by the pages the site has**: what the last complete crawl met,
   else the sitemap, else the published documents. The "Pages to crawl" limit is the
-  most it can cost, and that is what the budgets are checked against. Index coverage
+  most it can cost, and that is what the budgets are checked against. The default,
+  10000, means the whole site: the crawl then stops at three times the known pages
+  (at least 1000; 5000 at most through ai.artur.work), because the price of the limit
+  is taken in advance and the unused part comes back after the crawl. Index coverage
   through ai.artur.work is priced the same way, by the pages Google returned last time.
 - **A list cut off by its limit proves nothing about the rest**: when Google has more
   results than index coverage may read, no page is reported as missing from Google.

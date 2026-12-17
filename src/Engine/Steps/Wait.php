@@ -3,6 +3,7 @@
 namespace Elcreator\aDataForSeo\Engine\Steps;
 
 use Carbon\Carbon;
+use Elcreator\aDataForSeo\Api\ApiException;
 use Elcreator\aDataForSeo\Api\Endpoints;
 use Elcreator\aDataForSeo\Engine\Outcome;
 use Elcreator\aDataForSeo\Engine\Runtime;
@@ -65,9 +66,28 @@ final class Wait extends StepRunner
             return Outcome::done();
         }
 
+        $crawling = Endpoints::base($post->endpoint) === 'on_page';
+
+        if ($crawling) {
+            self::crawled($step, $rt, (string) array_key_first($still));
+        }
+
         $rt->report('waiting', (int) $rt->job->progress, count($ids) - count($still) . '/' . count($ids) . ' ready');
 
-        return Outcome::waitUntil(Carbon::now()->addSeconds(self::backoff($step->polls)));
+        return Outcome::waitUntil(Carbon::now()->addSeconds($crawling ? min(60, self::backoff($step->polls)) : self::backoff($step->polls)));
+    }
+
+    /** The page counter of a running crawl (free). It is only shown, so a failed answer changes nothing. */
+    private static function crawled(Step $step, Runtime $rt, string $id): void
+    {
+        try {
+            $response = $rt->client()->call('on_page/summary/' . $id, null, $rt->contextFor($step), ['cache' => false]);
+        } catch (ApiException) {
+            return;
+        }
+
+        $status = (array) ($response->task()['result'][0]['crawl_status'] ?? []);
+        self::saveCrawl($step, $status['pages_crawled'] ?? null, $status['pages_in_queue'] ?? 0, $status['max_crawl_pages'] ?? 0);
     }
 
     public static function backoff(int $polls): int
