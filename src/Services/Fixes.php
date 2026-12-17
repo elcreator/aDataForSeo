@@ -4,6 +4,7 @@ namespace Elcreator\aDataForSeo\Services;
 
 use Carbon\Carbon;
 use Elcreator\aDataForSeo\Analysis\HeadingSource;
+use Elcreator\aDataForSeo\Analysis\LinkTracer;
 use Elcreator\aDataForSeo\Fixes\Fix;
 use Elcreator\aDataForSeo\Fixes\Manual;
 use Elcreator\aDataForSeo\Integrations\SSeo;
@@ -67,9 +68,10 @@ final class Fixes
     private static function headingAdvice(Issue $issue): ?array
     {
         try {
-            $id = $issue->document_id ?? UrlMap::for(Project::query()->findOrFail($issue->project_id))->documentOf((string) $issue->url);
+            $project = Project::query()->findOrFail($issue->project_id);
+            $id = $issue->document_id ?? UrlMap::for($project)->documentOf((string) $issue->url);
 
-            return $id === null ? null : HeadingSource::advice((int) $id);
+            return $id === null ? null : HeadingSource::advice((int) $id, LinkTracer::html($project, (string) $issue->url));
         } catch (Throwable $e) {
             EventLog::write('Heading source not read: ' . $e->getMessage());
 

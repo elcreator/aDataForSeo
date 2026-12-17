@@ -11,7 +11,8 @@ use Throwable;
  * Where the main heading (H1) of one document comes from: which field of it, printed by which
  * template, chunk or view file. So the hint names the field to fill in, not "most templates".
  *
- * Read from the sources, not from the page: what is missing on the page is the question.
+ * The page itself only says whether the heading is there now; a heading in a template may be
+ * switched off by a plugin or a condition.
  */
 final class HeadingSource
 {
@@ -28,15 +29,16 @@ final class HeadingSource
     /** @var array<int, array{type: string, id: ?int, name: string, code: string}> the template first, then what it includes */
     private array $parts = [];
 
-    private function __construct(private readonly object $document, private readonly ?object $template)
+    private function __construct(private readonly object $document, private readonly ?object $template, private readonly ?string $page)
     {
     }
 
     /**
+     * @param string|null $page the page as visitors get it now; null when it could not be read
      * @return array{text: string, steps: array<int, array{text: string, code: ?string, open: string, id: int, label: string}>}|null
      *         null when the document is not there
      */
-    public static function advice(int $documentId): ?array
+    public static function advice(int $documentId, ?string $page = null): ?array
     {
         $document = DB::table('site_content')->where('id', $documentId)->first();
 
@@ -46,11 +48,17 @@ final class HeadingSource
 
         $template = (int) ($document->template ?? 0) > 0 ? DB::table('site_templates')->where('id', (int) $document->template)->first() : null;
 
-        return (new self($document, $template))->build();
+        return (new self($document, $template, $page))->build();
     }
 
     private function build(): array
     {
+        $now = $this->page === null ? '' : self::text((string) self::heading($this->page));
+
+        if ($now !== '') {
+            return ['text' => Lang::get('aDataForSeo::global.heading_now', ['value' => mb_strimwidth($now, 0, 120, '…')]), 'steps' => []];
+        }
+
         $this->collect();
 
         foreach ($this->parts as $part) {
@@ -60,19 +68,22 @@ final class HeadingSource
                 continue;
             }
 
-            $empty = null;
+            $empty = $filled = null;
 
             foreach (self::fields($heading) as $field) {
                 $value = $this->value($field);
-
-                if ($value !== '') {
-                    return $this->present($part, $value);
-                }
-
-                $empty ??= $field;
+                $value === '' ? $empty ??= $field : $filled ??= $value;
             }
 
-            return $empty === null ? $this->present($part, '') : [
+            if ($filled !== null || $empty === null) {
+                if ($this->page !== null) {
+                    continue;
+                }
+
+                return $this->present($part, (string) $filled);
+            }
+
+            return [
                 'text' => Lang::get('aDataForSeo::global.heading_field_empty', ['place' => self::place($part), 'field' => $this->label($empty)]),
                 'steps' => [$this->documentStep(Lang::get('aDataForSeo::global.heading_fill', ['field' => $this->label($empty)]))],
             ];
@@ -81,7 +92,7 @@ final class HeadingSource
         $printsContent = $this->template === null || array_filter($this->parts, static fn (array $p) => preg_match(self::CONTENT, $p['code']) === 1) !== [];
         $own = $printsContent ? self::heading((string) $this->document->content) : null;
 
-        return $own !== null ? $this->present(['type' => 'field', 'id' => null, 'name' => $this->label('content'), 'code' => ''], self::text($own)) : $this->missing($printsContent);
+        return $own !== null && $this->page === null ? $this->present(['type' => 'field', 'id' => null, 'name' => $this->label('content'), 'code' => ''], self::text($own)) : $this->missing($printsContent);
     }
 
     private function missing(bool $printsContent): array

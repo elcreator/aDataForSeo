@@ -2,6 +2,7 @@
 
 namespace Elcreator\aDataForSeo\Analysis;
 
+use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Issue;
 use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Support\EventLog;
@@ -67,6 +68,15 @@ final class LinkTracer
         }
     }
 
+    /** The page as a visitor gets it, redirects followed; null when the site does not answer its own server. */
+    public static function html(Project $project, string $url, float $seconds = 5): ?string
+    {
+        $tracer = new self($project, UrlMap::for($project), $seconds);
+        $end = $tracer->end($url);
+
+        return $end !== null && $end['status'] === 200 ? ($tracer->read[$end['url']]['body'] ?? null) : null;
+    }
+
     private static function trace(Project $project, float $seconds): void
     {
         $host = $project->host();
@@ -118,7 +128,7 @@ final class LinkTracer
 
         // Google treats a redirect of a missing page to the start page as "not found" too.
         $missing = in_array($end['status'], [404, 410], true)
-            || ($end['status'] === 200 && UrlMap::normalise($end['url']) === '/' && UrlMap::normalise((string) $issue->url) !== '/');
+            || ($end['status'] === 200 && UrlMap::normalise($end['url']) === '/' && UrlMap::normalise((string) $issue->url) !== '/' && !$this->redirectedByHand((string) $issue->url));
 
         // No redirect any more: fixed since the audit, or plainly "not found".
         if ($end['url'] === (string) $issue->url) {
@@ -138,6 +148,14 @@ final class LinkTracer
         self::note($issue, ['end' => $end] + ($missing ? [] : ['correct' => $end['url']]));
 
         return $missing ? self::asMissing($issue, 'soft_404', 'medium') : $issue;
+    }
+
+    /** In sSeo's redirect table, this plugin's own fix for a missing page included: somebody chose the target. */
+    private function redirectedByHand(string $url): bool
+    {
+        $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+
+        return SSeo::available() && (SSeo::redirectExists($path, 'all') || SSeo::redirectExists($path, (string) $this->project->domain_key));
     }
 
     /** @return array{status: int, url: string}|null */
@@ -244,7 +262,10 @@ final class LinkTracer
 
             // A site that does not answer this server says nothing about its links.
             if ($found === [] && !$this->answered) {
-                self::failed($issue);
+                // Out of time before the first page was asked is not a failure.
+                if ($this->read !== []) {
+                    self::failed($issue);
+                }
 
                 continue;
             }

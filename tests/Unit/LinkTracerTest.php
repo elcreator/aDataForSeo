@@ -1,6 +1,7 @@
 <?php
 
 use Elcreator\aDataForSeo\Analysis\LinkTracer;
+use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Issue;
 use Elcreator\aDataForSeo\Services\Cards;
 use Elcreator\aDataForSeo\Services\Jobs;
@@ -72,6 +73,24 @@ it('takes a redirect of a missing page to the start page for a soft 404 too, and
         ->and($moved->detail('sources'))->toBe([['url' => SITE . '/', 'id' => 1]]);
 });
 
+it('leaves a redirect somebody chose for a missing page as it is', function () {
+    $seo = new AdfsFakeSeo();
+    $seo->redirect('gone', SITE . '/', 301, 'all');
+    SSeo::fake($seo);
+    adfsSite(['/'], ['/' => '<a href="/gone/">x</a>', '/gone/' => [301, '/']]);
+    $issue = adfsFound($this->project, 'internal_redirect', '/gone/');
+
+    LinkTracer::run($this->project, 10);
+
+    expect($issue->refresh()->code)->toBe('internal_redirect')->and($issue->detail('correct'))->toBe(SITE . '/');
+});
+
+it('gives the page as a visitor gets it', function () {
+    adfsSite(['/'], ['/a' => [301, '/a/'], '/a/' => '<h1>A</h1>']);
+
+    expect(LinkTracer::html($this->project, SITE . '/a'))->toBe('<h1>A</h1>')->and(LinkTracer::html($this->project, SITE . '/none'))->toBeNull();
+});
+
 it('believes the site of today when the address no longer redirects', function () {
     adfsSite(['/'], ['/' => '<a href="/fixed/">x</a><a href="/lost/">y</a>', '/fixed/' => 'ok']);
     $fixed = adfsFound($this->project, 'internal_redirect', '/fixed/');
@@ -127,7 +146,7 @@ it('goes on from where it stopped, on the next tick, and then stops asking', fun
     $issue = adfsFound($this->project, 'broken_page', '/missing/');
 
     LinkTracer::run($this->project, 0);
-    expect($asked)->toHaveCount(0)->and($issue->refresh()->detail('traced'))->toBeNull();
+    expect($asked)->toHaveCount(0)->and($issue->refresh()->detail('traced'))->toBeNull()->and($issue->detail('tries'))->toBeNull();
 
     (new Jobs())->tick();
     expect($issue->refresh()->detail('sources'))->toBe([['url' => SITE . '/b/', 'id' => 3]]);

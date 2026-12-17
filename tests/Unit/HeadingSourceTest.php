@@ -76,6 +76,18 @@ it('says where the heading is when it is there now', function () {
     expect(HeadingSource::advice($id)['text'])->toContain('“Make a sheet”')->toContain('the field “content”');
 });
 
+it('believes the page when a heading of the template does not reach it', function () {
+    DB::table('site_htmlsnippets')->insert(['name' => 'header', 'snippet' => '<h1>[(site_name)]</h1>']);
+    $template = adfsTemplate('{{header}}[*content*]');
+    $id = adfsDocument('maker', ['template' => $template, 'pagetitle' => 'Maker']);
+    $page = '<script>draw("<h1>My saved</h1>")</script><main>tool</main>';
+
+    expect(HeadingSource::advice($id)['text'])->toContain('the chunk “header”')
+        ->and(array_column(HeadingSource::advice($id, $page)['steps'], 'code'))->toBe(['<h1>Maker</h1>', '<h1>[*pagetitle*]</h1>'])
+        ->and(HeadingSource::advice($id, $page . '<h1>Added <b>today</b></h1>'))->toMatchArray(['steps' => []])
+        ->and(HeadingSource::advice($id, $page . '<h1>Added <b>today</b></h1>')['text'])->toContain('“Added today”');
+});
+
 it('reads the view file the CMS renders instead of the template, with its includes', function () {
     file_put_contents($this->views . '/tool.blade.php', "@include('parts.head')\n{!! \$documentObject['content'] !!}");
     file_put_contents($this->views . '/parts/head.blade.php', "<h1>{{ \$documentObject['longtitle'] }}</h1>");
