@@ -85,10 +85,9 @@
         if (o.onclick) { b.addEventListener('click', function () { o.onclick(b); }); }
         return b;
     }
-    /** A document opens in the manager's editor (a manager tab when tabs are on), any other address on the site itself. */
+    /** A document opens in the manager's editor (a manager tab when tabs are on); an address without one is plain text. */
     function pageLink(url, documentId) {
         if (documentId) { return h('a', { href: CFG.editUrl + encodeURIComponent(documentId), target: 'main', title: t('ui_edit_document', { id: documentId }), text: url || '#' + documentId }); }
-        if (/^https?:\/\/\S+$/i.test(String(url || ''))) { return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: url }); }
         return h('span', { text: url || '—' });
     }
     function badge(text, kind) { return h('span', { 'class': 'sx-badge' + (kind ? ' is-' + kind : ''), text: text }); }

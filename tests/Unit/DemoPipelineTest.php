@@ -79,6 +79,8 @@ it('runs coverage: half the pages missing from site:, search pages indexed inste
     expect($job->status)->toBe(Job::DONE, (string) $job->error)
         ->and($job->result['coverage']['sitemap'])->toBe(4)
         ->and(Issue::query()->where('code', 'indexed_not_in_sitemap')->count())->toBe(2)
+        // A robots value would close the page itself together with its `?q=…` addresses.
+        ->and(Issue::query()->where('code', 'indexed_not_in_sitemap')->distinct()->pluck('fix')->all())->toBe(['manual'])
         ->and(Issue::query()->where('code', 'sitemap_missing')->count())->toBe(1);
 
     // task_get answers repeat the task_post price: booked at 0.

@@ -92,6 +92,7 @@ final class AdfsTestCore
         return match ($abstract) {
             'config' => self::config(),
             'request' => self::$request,
+            \Elcreator\aDataForSeo\Workers\JobWorker::class => new $abstract(),
             default => null,
         };
     }

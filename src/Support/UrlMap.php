@@ -3,6 +3,7 @@
 namespace Elcreator\aDataForSeo\Support;
 
 use Elcreator\aDataForSeo\Integrations\Sites;
+use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Project;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -22,6 +23,9 @@ final class UrlMap
     private static array $instances = [];
 
     private static ?\Closure $provider = null;
+
+    /** @var array<int, array{alias: string, parent: int, visible: bool, published: bool}>|null */
+    private static ?array $tree = null;
 
     /** @var array<string, array{type: string, id: int, lang: string, domain_key: string, url: string}> */
     private array $byPath = [];
@@ -50,6 +54,7 @@ final class UrlMap
     {
         self::$provider = $provider;
         self::$instances = [];
+        self::$tree = null;
     }
 
     public static function for(Project $project): self
@@ -85,6 +90,7 @@ final class UrlMap
     public static function invalidate(): void
     {
         self::$instances = [];
+        self::$tree = null;
         $file = Config::storagePath('urlmap.version');
 
         if (!is_dir(dirname($file))) {
@@ -101,7 +107,7 @@ final class UrlMap
         // A domain added, moved or switched off in sMultisite changes the map too.
         $sites = Sites::all();
 
-        return (is_file($file) ? trim((string) @file_get_contents($file)) : '0') . '-' . md5((string) json_encode([$project->domain, $sites]));
+        return (is_file($file) ? trim((string) @file_get_contents($file)) : '0') . '-' . md5((string) json_encode([self::baseUrl($project), $sites]));
     }
 
     /**
@@ -129,7 +135,7 @@ final class UrlMap
     {
         $domain = (string) preg_replace('#^[a-z]+://#', '', rtrim(strtolower(trim((string) $project->domain)), '/'));
 
-        return (preg_match('/:\d+$|^localhost/', $domain) ? 'http' : 'https') . '://' . $domain;
+        return SSeo::canonicalHost((preg_match('/:\d+$|^localhost/', $domain) ? 'http' : 'https') . '://' . $domain);
     }
 
     /** The start page: the CMS's site_url when it is this project's, with its scheme and www, else the project's own domain. */
@@ -138,7 +144,7 @@ final class UrlMap
         $configured = (string) evo()->getConfig('site_url', '');
         $port = preg_match('/:\d+$/', (string) $project->domain) === 1;
 
-        return (!$port && self::sameHost($configured, $project->host()) ? rtrim($configured, '/') : self::baseUrl($project)) . '/';
+        return (!$port && self::sameHost($configured, $project->host()) ? SSeo::canonicalHost(rtrim($configured, '/')) : self::baseUrl($project)) . '/';
     }
 
     /** Same site? Ignores scheme and a leading www. */
@@ -153,6 +159,45 @@ final class UrlMap
     public function resolve(string $url): ?array
     {
         return $this->byPath[self::normalise($url)] ?? null;
+    }
+
+    /**
+     * The document to open for an address, whatever follows its `?` (a further page of a list, an
+     * advertising tag); of "from → to" the page that holds the link. Null when no document answers.
+     */
+    public function documentOf(string $url): ?int
+    {
+        $url = explode(' → ', $url)[0];
+        $found = $this->resolve($url);
+        [$page, $query] = explode('?', $url, 2) + [1 => ''];
+
+        // `index.php?id=12`: here the query is what names the document, not the start page.
+        if ($found === null && !(self::normalise($page) === '/' && preg_match('/(^|&)(id|q)=/', $query))) {
+            $found = $this->resolve($page);
+        }
+
+        return $found['id'] ?? self::unpublished($page);
+    }
+
+    /** A page that answers 404 because its document is not published is still opened by its document. */
+    private static function unpublished(string $page): ?int
+    {
+        try {
+            self::$tree ??= DB::table('site_content')->where('deleted', 0)->get(['id', 'alias', 'parent', 'alias_visible', 'published'])
+                ->keyBy('id')->map(static fn ($r) => ['alias' => (string) $r->alias, 'parent' => (int) $r->parent, 'visible' => (bool) $r->alias_visible, 'published' => (bool) $r->published])->all();
+        } catch (Throwable) {
+            return null;
+        }
+
+        $path = self::normalise($page);
+
+        foreach (self::$tree as $id => $row) {
+            if (!$row['published'] && $row['alias'] !== '' && str_contains($path, mb_strtolower($row['alias'])) && self::normalise((string) self::aliasPath($id, self::$tree)) === $path) {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     /** @return array<int, array{type: string, id: int, lang: string, domain_key: string, url: string}> */

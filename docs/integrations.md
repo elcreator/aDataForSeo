@@ -6,6 +6,11 @@ change keeps the previous value and can be undone while the field still holds
 what was written. Without sSeo the same findings are shown as instructions.
 Redirects need "Enable redirects" in sSeo's settings. sLang languages are respected.
 
+Documents with "Searchable" unticked (an account, a thank-you page) are left out of
+the findings about search; broken links on them are still reported. sSeo's settings are
+followed too: its pagination parameter, the parameters it does not index, and the
+protocol and www form it redirects to.
+
 ## Several domains (sMultisite)
 
 With [sMultisite](https://github.com/Seiger/sMultisite) installed, the module

@@ -123,19 +123,19 @@ final class IndexCoverage extends Analyser
 
         foreach ($extra as $url) {
             $hasQuery = str_contains($url, '?');
-            $base = $hasQuery ? strtok($url, '?') : $url;
-            $resource = $map->resolve((string) $base);
-            $issue = ['code' => 'indexed_not_in_sitemap', 'severity' => $hasQuery ? 'medium' : 'low', 'url' => $url, 'document_id' => $resource['id'] ?? null, 'fix' => 'manual', 'details' => ['parameters' => $hasQuery]];
 
-            if ($hasQuery && $resource !== null) {
-                $issue['fix'] = 'seo_fields';
-                $issue['details']['suggest'] = ['robots' => 'noindex,follow'];
-                $issue['details']['lang'] = $resource['lang'];
+            // A further page of a list is there by design; what sSeo closes leaves Google by itself.
+            if ($hasQuery && (!str_contains(AddressVariants::clean($url), '?') || SSeo::keepsOut($url))) {
+                continue;
             }
 
-            $issues[] = $issue;
+            // By hand only: a robots value belongs to the document, and would close the page itself with its variants.
+            $base = $hasQuery ? strtok($url, '?') : $url;
+            $resource = $map->resolve((string) $base);
+            $issues[] = ['code' => 'indexed_not_in_sitemap', 'severity' => $hasQuery ? 'medium' : 'low', 'url' => $url, 'document_id' => $resource['id'] ?? null, 'fix' => 'manual', 'details' => ['parameters' => $hasQuery]];
         }
 
+        $issues = ClosedPages::without($issues, $map);
         $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'coverage', $issues);
 
         self::markTargets($rt, $notIndexed);

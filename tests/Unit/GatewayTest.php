@@ -242,6 +242,17 @@ describe('quotes, approval and budgets', function () {
 });
 
 describe('a gateway job, end to end', function () {
+    it('keeps the top of an audit’s price for the page: one page may become the whole crawl limit', function () {
+        $project = adfsGatewayProject();
+        adfsGateway(['audit' => ADFS_AUDIT])->quotes['audit'] = [0.001, 0.0345];
+
+        $shown = Jobs::present((new Jobs())->start('audit', $project, [], Actor::for(7)), true);
+
+        expect([$shown['estimate'], $shown['estimate_high']])->toBe([0.001, 0.0345])
+            ->and(array_column($shown['steps'], 'estimate_high', 'name'))->toMatchArray(['audit_run' => 0.0345])
+            ->and((float) array_column($shown['steps'], 'estimate_high', 'name')['audit_run_wait'])->toBe(0.0);
+    });
+
     it('runs an audit: one submit, a wait that backs off without a successor, the issues written, the charge booked', function () {
         $project = adfsGatewayProject();
         adfsDocument('pronajem-byty-atlantida');

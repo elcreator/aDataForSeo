@@ -368,6 +368,9 @@ final class AdfsFakeSeo
     /** sSeo with `sSeoFieldsRender` (Seiger/sSeo#19). */
     public bool $fieldsHook = false;
 
+    /** sSeo's settings page: paginates_get, noindex_get, manage_www. */
+    public array $settings = [];
+
     /** sSeo's "Enable redirects". */
     public bool $redirectsEnabled = true;
 

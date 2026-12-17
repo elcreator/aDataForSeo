@@ -4,6 +4,7 @@ namespace Elcreator\aDataForSeo\Analysis;
 
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
+use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Step;
 use Elcreator\aDataForSeo\Services\Writer;
 use Elcreator\aDataForSeo\Support\UrlMap;
@@ -164,7 +165,7 @@ final class Audit extends Analyser
             }
         }
 
-        $issues = AddressVariants::withoutRepeats($issues);
+        $issues = AddressVariants::withoutRepeats(ClosedPages::without($issues, $map));
         $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'audit', $issues);
         $result = ['pages_crawled' => $crawled, 'blocked' => $blocked, 'findings' => count($issues), 'by_severity' => IssueBook::counts((int) $project->getKey(), 'audit')];
 
@@ -186,16 +187,23 @@ final class Audit extends Analyser
 
     /**
      * A redirect the CMS makes itself is not a wrong link: with `seostrict` every address that
-     * differs from the document's own only by the closing slash is sent to the document's own.
+     * differs from the document's own only by the closing slash is sent to the document's own. sSeo
+     * does the same for the protocol and www.
      */
     public static function redirectCode(string $url, UrlMap $map): string
     {
         // The CMS keeps the query string when it redirects, so `?page=2` does not matter here.
         $url = (string) preg_replace('/[?#].*$/s', '', $url);
         $own = (string) ($map->resolve($url)['url'] ?? '');
-        $slashOnly = $own !== $url && rtrim($own, '/') === rtrim($url, '/');
+        $strict = (bool) evo()->getConfig('seostrict', false);
+        $moved = SSeo::canonicalHost($url);
+        $sameButSlash = rtrim($own, '/') === rtrim($moved, '/');
 
-        return $slashOnly && (bool) evo()->getConfig('seostrict', false) ? 'slash_redirect' : 'internal_redirect';
+        if ($moved !== $url) {
+            return $own === $moved || ($strict && $sameButSlash) ? 'host_redirect' : 'internal_redirect';
+        }
+
+        return $strict && $own !== $url && $sameButSlash ? 'slash_redirect' : 'internal_redirect';
     }
 
     /** Where a dead URL should go: the closest parent path that is a live document, else the home page. */

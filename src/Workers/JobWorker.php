@@ -112,6 +112,12 @@ class JobWorker extends BaseWorker
             throw new RuntimeException((string) ($job->error ?: 'The job failed.'));
         }
 
-        $this->markFinished($task, null, $result->message ?: (string) $job->status);
+        $message = $result->status === SliceResult::WAITING && $job->wake_at !== null
+            ? Lang::get('aDataForSeo::global.queue_slice_waiting', ['time' => $job->wake_at->format('H:i')])
+            : ($result->message ?: (string) $job->status);
+
+        // sTask leaves `progress` as it was when a task finishes; this one did its whole slice.
+        $task->update(['progress' => 100]);
+        $this->markFinished($task, null, $message);
     }
 }

@@ -4,6 +4,7 @@ namespace Elcreator\aDataForSeo\Analysis\Gateway;
 
 use Elcreator\aDataForSeo\Analysis\AddressVariants;
 use Elcreator\aDataForSeo\Analysis\Audit;
+use Elcreator\aDataForSeo\Analysis\ClosedPages;
 use Elcreator\aDataForSeo\Analysis\IssueBook;
 use Elcreator\aDataForSeo\Engine\Analyser;
 use Elcreator\aDataForSeo\Engine\Runtime;
@@ -102,7 +103,7 @@ final class AuditResult extends Analyser
             $issues[] = ['code' => self::OTHER, 'severity' => 'low', 'url' => (string) $url, 'document_id' => $resource['id'] ?? null, 'fix' => 'manual', 'details' => ['gateway_codes' => array_values(array_unique($codes))]];
         }
 
-        $issues = AddressVariants::withoutRepeats($issues);
+        $issues = AddressVariants::withoutRepeats(ClosedPages::without($issues, $map));
         $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'audit', $issues);
         $result = ['pages_crawled' => $crawled, 'blocked' => $blocked, 'findings' => count($issues), 'by_severity' => IssueBook::counts((int) $project->getKey(), 'audit'), 'source' => 'gateway'];
 

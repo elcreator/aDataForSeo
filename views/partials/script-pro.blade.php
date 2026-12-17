@@ -171,7 +171,7 @@
         loading(main, '/issues?status=' + encodeURIComponent(f.status), function (holder, r) {
             if (!r.issues.length) { add(holder, empty('check', t('ui_issues_empty'))); return; }
             add(holder, h('div', { 'class': 'sx-panel' }, table([t('ui_severity'), t('ui_finding'), 'URL', t('ui_status'), ''], r.issues.map(function (i) {
-                return h('tr', null, [h('td', null, badge(t('sev_' + i.severity), i.severity)), h('td', { text: tOr('code_' + i.code, i.code) }), h('td', { 'class': 'sx-small' }, pageLink(i.url, i.document_id)),
+                return h('tr', null, [h('td', null, badge(t('sev_' + i.severity), i.severity)), h('td', { text: tOr('code_' + i.code, i.code) }), h('td', { 'class': 'sx-small' }, pageLink(i.url, i.edit_id)),
                     h('td', null, badge(t('status_' + i.status), i.status)),
                     h('td', null, i.status === 'ignored' ? btn(t('ui_restore'), { small: true, onclick: function () { api('POST', '/issues/' + i.id + '/ignore', { ignore: false }).then(function () { go('issues'); }); } }) : null)]);
             }))));

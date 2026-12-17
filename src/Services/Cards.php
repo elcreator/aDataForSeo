@@ -9,6 +9,7 @@ use Elcreator\aDataForSeo\Models\Keyword;
 use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Support\Lang;
+use Elcreator\aDataForSeo\Support\UrlMap;
 use Illuminate\Support\Collection;
 
 /**
@@ -24,7 +25,7 @@ final class Cards
     ];
 
     /** Codes whose by-hand instruction does not take a developer. */
-    private const EFFORT_BY_CODE = ['slash_redirect' => 'easy'];
+    private const EFFORT_BY_CODE = ['slash_redirect' => 'easy', 'host_redirect' => 'easy'];
 
     /**
      * Findings about several pages at once. Only the pages of one group share the value, so the
@@ -57,6 +58,18 @@ final class Cards
         foreach ($shared as $issues) {
             $cards[] = self::groupedCard($issues);
         }
+
+        $map = UrlMap::for($project);
+
+        foreach ($cards as &$card) {
+            foreach ($card['items'] as &$item) {
+                $item['edit_id'] = $item['document_id'] ?? $map->documentOf((string) $item['url']);
+            }
+
+            unset($item);
+        }
+
+        unset($card);
 
         foreach (Target::query()->where('project_id', $project->getKey())->where('tier', 'P1')
             ->whereIn('status', [Target::MISSING, Target::NEEDS_LOCALE])->whereNull('document_id')

@@ -474,9 +474,13 @@ final class Jobs
         ];
 
         if ($steps) {
-            $out['steps'] = Step::query()->where('job_id', $job->getKey())->orderBy('seq')->get()->map(static fn (Step $s) => [
+            $rows = Step::query()->where('job_id', $job->getKey())->orderBy('seq')->get();
+            // Only the job keeps the top of the range; it belongs to its one priced step, when there is just one.
+            $priced = $rows->filter(static fn (Step $s) => (float) $s->estimate > 0);
+            $ranged = $priced->count() === 1 ? $priced->first()->getKey() : null;
+            $out['steps'] = $rows->map(static fn (Step $s) => [
                 'name' => $s->name, 'kind' => $s->kind, 'endpoint' => $s->endpoint, 'status' => $s->status,
-                'estimate' => $s->estimate, 'cost' => round((float) $s->cost, 6), 'error' => $s->error,
+                'estimate' => $s->estimate, 'estimate_high' => $s->getKey() === $ranged ? $job->estimate_high : $s->estimate, 'cost' => round((float) $s->cost, 6), 'error' => $s->error,
                 'tasks' => count((array) $s->dfs_task_ids) ?: count((array) $s->param('tasks', [])),
                 'next_check_at' => $s->next_check_at?->toIso8601String(),
             ])->all();

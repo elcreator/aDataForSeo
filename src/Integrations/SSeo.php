@@ -110,6 +110,60 @@ final class SSeo
         ]);
     }
 
+    /** A value of sSeo's settings page; the default without sSeo. */
+    private static function setting(string $key, mixed $default): mixed
+    {
+        if (self::$fake !== null) {
+            return self::$fake->settings[$key] ?? $default;
+        }
+
+        return self::available() ? config('seiger.settings.sSeo.' . $key, $default) : $default;
+    }
+
+    /** "Pagination parameter": pages after the first have an address of their own by design. */
+    public static function paginationParameter(): string
+    {
+        return trim((string) self::setting('paginates_get', 'page'));
+    }
+
+    /** "Do not index $_GET" (and, as sSeo does, any value with a comma): such an address is closed on purpose. */
+    public static function keepsOut(string $url): bool
+    {
+        if (!self::available()) {
+            return false;
+        }
+
+        $closed = array_filter(array_map(static fn ($name) => trim((string) $name), (array) self::setting('noindex_get', [])));
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        unset($query['q']);
+
+        foreach ($query as $name => $value) {
+            if (in_array((string) $name, $closed, true) || (is_string($value) && str_contains($value, ','))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The address in the protocol and www form sSeo redirects every visitor to. */
+    public static function canonicalHost(string $url): string
+    {
+        // A port or localhost is a development address, left as it is.
+        if (!self::available() || !preg_match('#^(https?)://(www\.)?([^/:?\#]+)(?=[/?\#]|$)#i', $url, $m) || strtolower($m[3]) === 'localhost') {
+            return $url;
+        }
+
+        $protocol = (string) evo()->getConfig('server_protocol', '') ?: strtolower($m[1]);
+        $www = match ((int) self::setting('manage_www', 0)) {
+            1 => '',
+            2 => 'www.',
+            default => $m[2],
+        };
+
+        return $protocol . '://' . $www . $m[3] . substr($url, strlen($m[0]));
+    }
+
     /** sSeo's own switch: with it off, its redirect table is stored and never used. */
     public static function redirectsEnabled(): bool
     {

@@ -2,14 +2,17 @@
 
 use Elcreator\aDataForSeo\Analysis\AddressVariants;
 use Elcreator\aDataForSeo\Analysis\Audit;
+use Elcreator\aDataForSeo\Analysis\ClosedPages;
 use Elcreator\aDataForSeo\Fixes\Manual;
 use Elcreator\aDataForSeo\Gateway\Client as Gateway;
 use Elcreator\aDataForSeo\Http\Controllers\PageController;
+use Elcreator\aDataForSeo\Integrations\SSeo;
 use Elcreator\aDataForSeo\Models\Issue;
 use Elcreator\aDataForSeo\Models\Job;
 use Elcreator\aDataForSeo\Services\Actor;
 use Elcreator\aDataForSeo\Services\Cards;
 use Elcreator\aDataForSeo\Services\Jobs;
+use Elcreator\aDataForSeo\Services\Reports;
 use Elcreator\aDataForSeo\Support\UrlMap;
 
 /**
@@ -182,12 +185,124 @@ it('keeps a finding on a variant when the page itself does not have it', functio
     expect(AddressVariants::withoutRepeats($issues))->toBe($issues);
 });
 
-it('links a document to the manager’s editor and any other address to the site, never to another scheme', function () {
+it('links an address to the manager’s editor, never to the page itself', function () {
     $js = implode("\n", adfsSources('views'));
 
     expect(PageController::viewData('/manager/modules/x', 'token')['editUrl'])->toEndWith('/manager/?a=27&id=')
-        ->and($js)->toMatch("/CFG\\.editUrl \\+ encodeURIComponent\\(documentId\\), target: 'main'/")
-        ->and($js)->toContain("href: url, target: '_blank', rel: 'noopener noreferrer'");
+        ->and($js)->toContain("CFG.editUrl + encodeURIComponent(documentId), target: 'main'")
+        ->and($js)->not->toContain('href: url,');
+});
+
+it('opens the document of a further page, of a tagged address and of the page holding a link', function () {
+    adfsOwnAddresses(['https://example.test/', 'https://example.test/activities/', 'https://example.test/worksheet-maker/']);
+    AdfsTestCore::$config['friendly_urls'] = 1;
+    $hidden = adfsDocument('hidden', ['published' => 0]);
+
+    foreach (['activities/?page=2', 'worksheet-maker?utm_source=home_banner&utm_medium=banner', 'activities/ → https://example.test/gone', 'activities/?q=cats', 'hidden', 'sitemap.xml', 'index.php?id=77'] as $path) {
+        adfsCardIssue($this->project, 'audit_other', $path, 'manual');
+    }
+
+    $expected = [2, 3, 2, 2, $hidden, null, null];
+
+    expect(array_column(Cards::for($this->project)[0]['items'], 'edit_id'))->toBe($expected)
+        ->and(array_column(array_reverse(Reports::issues($this->project)['issues']), 'edit_id'))->toBe($expected);
+});
+
+it('says nothing about search for a page whose document is not searchable, and still reports what breaks on it', function () {
+    $account = adfsDocument('account', ['searchable' => 0]);
+    $open = adfsDocument('open');
+    UrlMap::useProvider(static fn () => [['id' => $account, 'url' => 'https://example.test/account/'], ['id' => $open, 'url' => 'https://example.test/open/']]);
+    $join = 'https://example.test/account/?join=1&back=%2Factivities%2Fa%2F';
+    $issue = static fn (string $code, string $url, array $details = []) => ['code' => $code, 'url' => $url, 'details' => $details];
+
+    $kept = ClosedPages::without([
+        $issue('non_indexable', $join),
+        $issue('empty_description', 'https://example.test/account/'),
+        $issue('duplicate_title', 'https://example.test/account/', ['group' => '1', 'pages' => 2]),
+        $issue('duplicate_title', 'https://example.test/open/', ['group' => '1', 'pages' => 2]),
+        $issue('non_indexable', 'https://example.test/open/'),
+        $issue('broken_link', $join . ' → https://example.test/gone'),
+    ], UrlMap::for($this->project));
+
+    expect(array_column(AddressVariants::withoutRepeats($kept), 'url', 'code'))->toBe([
+        'non_indexable' => 'https://example.test/open/',
+        'broken_link' => $join . ' → https://example.test/gone',
+    ]);
+});
+
+it('closes the findings earlier versions stored by mistake when the plugin is updated', function () {
+    $account = adfsDocument('account', ['searchable' => 0]);
+    UrlMap::useProvider(static fn () => [['id' => $account, 'url' => 'https://example.test/account/'], ['id' => 900, 'url' => 'https://example.test/terms/'], ['id' => 901, 'url' => 'https://example.test/list/']]);
+    $mail = 'https://example.test/cdn-cgi/l/email-protection';
+
+    foreach ([['non_indexable', 'account/?join=1'], ['broken_link', 'terms/ → ' . $mail], ['title_too_long', 'list/?page=2'], ['title_too_long', 'list/'], ['non_indexable', 'terms/']] as [$code, $path]) {
+        adfsCardIssue($this->project, $code, $path, 'manual', $code === 'broken_link' ? ['to' => $mail] : []);
+    }
+
+    (require dirname(__DIR__, 2) . '/database/migrations/2026_12_17_000001_close_false_findings.php')->up();
+
+    expect(Issue::query()->where('status', Issue::OPEN)->orderBy('id')->pluck('url')->all())->toBe(['https://example.test/list/', 'https://example.test/terms/']);
+});
+
+describe('sSeo’s own settings', function () {
+    beforeEach(function () {
+        $this->seo = new AdfsFakeSeo();
+        SSeo::fake($this->seo);
+        AdfsTestCore::$config['server_protocol'] = 'https';
+        AdfsTestCore::$config['seostrict'] = 1;
+    });
+
+    afterEach(fn () => SSeo::fake(null));
+
+    it('takes the pagination parameter from them', function () {
+        expect(AddressVariants::clean('https://example.test/list/?sheet=3'))->toBe('https://example.test/list/?sheet=3');
+
+        $this->seo->settings['paginates_get'] = 'sheet';
+        expect(AddressVariants::clean('https://example.test/list/?sheet=3'))->toBe('https://example.test/list/')
+            ->and(AddressVariants::clean('https://example.test/list/?sheet=a3'))->toBe('https://example.test/list/?sheet=a3');
+    });
+
+    it('keeps quiet about addresses with a parameter they close, and not about the page itself', function () {
+        $this->seo->settings['noindex_get'] = ['', 'join', 'back'];
+        adfsOwnAddresses(['https://example.test/account/']);
+        $issues = array_map(static fn ($path) => ['code' => 'non_indexable', 'url' => 'https://example.test/account/' . $path, 'details' => []], ['?join=1', '', '?sort=a%2Cb', '?sort=a']);
+
+        expect(array_column(ClosedPages::without($issues, UrlMap::for($this->project)), 'url'))->toBe(['https://example.test/account/', 'https://example.test/account/?sort=a']);
+    });
+
+    it('tells their protocol and www redirects from a link to a moved page', function (int $www, string $own, string $url, string $code) {
+        $this->seo->settings['manage_www'] = $www;
+        adfsOwnAddresses([$own]);
+
+        expect(Audit::redirectCode($url, UrlMap::for($this->project)))->toBe($code);
+    })->with([
+        'http' => [0, 'https://example.test/a/', 'http://example.test/a/', 'host_redirect'],
+        'http without the slash' => [0, 'https://example.test/a/', 'http://example.test/a?page=2', 'host_redirect'],
+        'www is dropped' => [1, 'https://example.test/a/', 'https://www.example.test/a/', 'host_redirect'],
+        'www is added' => [2, 'https://www.example.test/a/', 'https://example.test/a/', 'host_redirect'],
+        'www is ignored' => [0, 'https://example.test/a/', 'https://www.example.test/a/', 'internal_redirect'],
+        'only the slash' => [1, 'https://example.test/a/', 'https://example.test/a', 'slash_redirect'],
+        'a page that moved' => [1, 'https://example.test/a/', 'http://example.test/old/', 'internal_redirect'],
+    ]);
+
+    it('builds the site’s addresses in the form they redirect to, development ones aside', function () {
+        $this->seo->settings['manage_www'] = 2;
+
+        expect(UrlMap::baseUrl($this->project->forceFill(['domain' => 'example.test'])))->toBe('https://www.example.test')
+            ->and(UrlMap::baseUrl($this->project->forceFill(['domain' => 'localhost:8080'])))->toBe('http://localhost:8080')
+            ->and(SSeo::canonicalHost('http://www.example.test/a?b=1'))->toBe('https://www.example.test/a?b=1');
+    });
+});
+
+it('does not report the address Cloudflare hides an email behind', function () {
+    $mail = 'https://example.test/cdn-cgi/l/email-protection';
+    $real = ['code' => 'broken_link', 'url' => 'https://example.test/terms/ → https://example.test/gone', 'details' => ['to' => 'https://example.test/gone']];
+
+    expect(AddressVariants::withoutRepeats([
+        ['code' => 'broken_link', 'url' => 'https://example.test/terms/ → ' . $mail, 'details' => ['to' => $mail]],
+        ['code' => 'broken_page', 'url' => $mail, 'details' => []],
+        $real,
+    ]))->toBe([$real]);
 });
 
 it('keeps a duplicate whose partners the answer does not name', function () {

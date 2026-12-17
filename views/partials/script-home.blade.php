@@ -212,7 +212,7 @@
             return el;
         }
         var list = h('ul');
-        var address = function (i) { return [pageLink(i.url, i.document_id), i.document_id ? h('span', { 'class': 'sx-muted', text: ' #' + i.document_id }) : null]; };
+        var address = function (i) { return [pageLink(i.url, i.edit_id), i.edit_id ? h('span', { 'class': 'sx-muted', text: ' #' + i.edit_id }) : null]; };
         if (c.groups) {
             // One bullet per group of pages that share the value, one address per line.
             c.groups.forEach(function (g) {
@@ -239,7 +239,7 @@
         var item = c.items[index];
         if (!item) { go('home'); return; }
         api('POST', '/issues/' + item.id + '/preview', {}).then(function (r) {
-            var body = [h('p', null, [h('b', null, pageLink(item.url, item.document_id))])];
+            var body = [h('p', null, [h('b', null, pageLink(item.url, item.edit_id))])];
             if (!r || r.ok === false) { body.push(h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })); }
             var inputs = {};
             if (r && r.ok !== false) {
@@ -296,6 +296,12 @@
     // Jobs
     // ------------------------------------------------------------------
 
+    /** "low – high" when the price depends on the answer (an audit: one page up to the crawl limit). */
+    function estimateRange(x, currency) {
+        var ranged = x.estimate !== null && Number(x.estimate_high) > Number(x.estimate) + 1e-9;
+        return ranged ? money(x.estimate, null, currency) + ' – ' + money(x.estimate_high, null, currency) : money(x.estimate, null, currency);
+    }
+
     R.jobs = function (main) {
         add(main, runBar());
         if (!S.jobs.length) { add(main, empty('tasks', t('ui_no_jobs'))); return; }
@@ -309,7 +315,7 @@
                 h('td', null, [h('b', { text: j.kind_label }), j.trigger !== 'manual' ? h('span', { 'class': 'sx-muted', text: ' · ' + j.trigger }) : null]),
                 h('td', null, [badge(t('status_' + j.status), j.status), j.error ? h('div', { 'class': 'sx-small sx-down', text: j.error }) : null, j.status === 'waiting' && j.wake_at ? h('div', { 'class': 'sx-small sx-muted', text: t('ui_wakes', { when: when(j.wake_at) }) }) : null]),
                 h('td', null, h('div', { 'class': 'sx-progress', title: j.progress + '%' }, h('div', { style: 'width:' + j.progress + '%' }))),
-                h('td', { 'class': 'num', text: j.estimate === null ? t('ui_price_unknown') : money(j.estimate, null, j.currency) }),
+                h('td', { 'class': 'num', text: estimateRange(j, j.currency) }),
                 h('td', { 'class': 'num', text: money(j.spent, null, j.currency) }),
                 h('td', { 'class': 'sx-small', text: when(j.created_at) }),
                 h('td', null, actions)
@@ -324,7 +330,7 @@
             modal(job.kind_label, [
                 table([t('ui_step'), t('ui_status'), t('ui_endpoint'), { label: t('ui_estimate'), num: true }, { label: t('ui_spent'), num: true }], (job.steps || []).map(function (s) {
                     return h('tr', null, [h('td', { text: s.name }), h('td', null, [badge(t('status_' + s.status), s.status), s.error ? h('div', { 'class': 'sx-small sx-down', text: s.error }) : null]),
-                        h('td', null, s.endpoint ? h('code', { text: s.endpoint }) : '—'), h('td', { 'class': 'num', text: s.estimate === null ? (s.kind === 'post' || s.kind === 'live' || s.kind === 'gw_submit' ? t('ui_price_unknown') : '—') : money(s.estimate, null, job.currency) }), h('td', { 'class': 'num', text: money(s.cost, null, job.currency) })]);
+                        h('td', null, s.endpoint ? h('code', { text: s.endpoint }) : '—'), h('td', { 'class': 'num', text: s.estimate === null ? (s.kind === 'post' || s.kind === 'live' || s.kind === 'gw_submit' ? t('ui_price_unknown') : '—') : estimateRange(s, job.currency) }), h('td', { 'class': 'num', text: money(s.cost, null, job.currency) })]);
                 })),
                 Object.keys(job.result || {}).length ? h('pre', { 'class': 'sx-json', text: JSON.stringify(job.result, null, 2) }) : null
             ]);

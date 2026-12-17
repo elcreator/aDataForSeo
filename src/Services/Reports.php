@@ -13,6 +13,7 @@ use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Ranking;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Support\Billing;
+use Elcreator\aDataForSeo\Support\UrlMap;
 
 /**
  * The professional's tables: matrix, keywords, rankings, issues, ledger,
@@ -159,9 +160,11 @@ final class Reports
             }
         }
 
+        $map = UrlMap::for($project);
+
         return ['issues' => $query->orderByDesc('id')->limit(1000)->get()->map(static fn (Issue $i) => [
             'id' => (int) $i->getKey(), 'source' => $i->source, 'code' => $i->code, 'severity' => $i->severity, 'url' => $i->url,
-            'document_id' => $i->document_id, 'details' => $i->details, 'fix' => $i->fix, 'status' => $i->status,
+            'document_id' => $i->document_id, 'edit_id' => $i->document_id ?? $map->documentOf((string) $i->url), 'details' => $i->details, 'fix' => $i->fix, 'status' => $i->status,
             'updated_at' => $i->updated_at?->toIso8601String(),
         ])->all()];
     }
