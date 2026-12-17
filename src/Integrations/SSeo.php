@@ -250,9 +250,14 @@ final class SSeo
     }
 
     /** @return string[] URLs from the site's sitemap.xml, read with sSeo's streaming reader when installed */
-    public static function sitemapUrls(string $siteUrl, int $limit = 50000, string $siteKey = Sites::DEFAULT): array
+    public static function sitemapUrls(string $siteUrl, int $limit = 50000, string $siteKey = Sites::DEFAULT, bool $fileOnly = false): array
     {
         $local = self::localSitemap($siteKey);
+
+        if ($local === null && $fileOnly) {
+            return [];
+        }
+
         $source = $local ?? rtrim($siteUrl, '/') . '/sitemap.xml';
         $urls = [];
         $host = (string) parse_url($source, PHP_URL_HOST);

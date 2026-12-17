@@ -362,6 +362,10 @@ final class Projects
             $out['crawl_pages'] = max(10, min(10000, (int) $input['crawl_pages']));
         }
 
+        if (isset($input['coverage_results']) && is_numeric($input['coverage_results'])) {
+            $out['coverage_results'] = max(100, min(1000, (int) ceil((int) $input['coverage_results'] / 100) * 100));
+        }
+
         if (array_key_exists('javascript', $input)) {
             $out['javascript'] = filter_var($input['javascript'], FILTER_VALIDATE_BOOLEAN);
         }

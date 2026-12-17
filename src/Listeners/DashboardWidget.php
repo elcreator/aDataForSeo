@@ -93,7 +93,7 @@ final class DashboardWidget
         $spent = Projects::present($project)['budget']['spent_month'];
 
         return [
-            [Lang::get('aDataForSeo::global.widget_coverage'), isset($coverage['sitemap']) ? $coverage['indexed_in_sitemap'] . ' / ' . $coverage['sitemap'] : '—'],
+            [Lang::get('aDataForSeo::global.widget_coverage'), isset($coverage['sitemap']) ? (empty($coverage['partial']) ? '' : '≥ ') . $coverage['indexed_in_sitemap'] . ' / ' . $coverage['sitemap'] : '—'],
             [Lang::get('aDataForSeo::global.widget_urgent'), (string) $urgent],
             [Lang::get('aDataForSeo::global.widget_p1'), (string) $p1],
             [Lang::get('aDataForSeo::global.widget_top10'), $top10 === null ? '—' : (string) $top10],

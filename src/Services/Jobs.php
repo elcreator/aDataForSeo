@@ -35,9 +35,9 @@ use Throwable;
  */
 final class Jobs
 {
-    public const OPTION_KEYS = ['crawl_pages', 'javascript', 'priority', 'depth', 'recheck', 'endpoint', 'tasks', 'variant', 'keywords'];
+    public const OPTION_KEYS = ['crawl_pages', 'javascript', 'priority', 'depth', 'recheck', 'endpoint', 'tasks', 'variant', 'keywords', 'results'];
 
-    /** @return array{estimate: Estimate, steps: array, plan: array} */
+    /** @return array{estimate: Estimate, steps: array, plan: array, currency: string, pages: ?array} `pages`: {@see Planner::coverageOf()} */
     public function estimate(string $kind, Project $project, array $options, Actor $actor): array
     {
         $actor->authorize();
@@ -58,7 +58,7 @@ final class Jobs
             }
         }
 
-        return ['estimate' => Estimate::sum($estimates), 'steps' => $steps, 'plan' => $definitions, 'currency' => Billing::currencyOf($project)];
+        return ['estimate' => Estimate::sum($estimates), 'steps' => $steps, 'plan' => $definitions, 'currency' => Billing::currencyOf($project), 'pages' => Planner::coverageOf($definitions, $estimator, $priority)];
     }
 
     /** @throws WorkbenchException */
@@ -92,6 +92,9 @@ final class Jobs
             throw WorkbenchException::refused('error_no_key', [], ['project' => $project->getKey()]);
         }
 
+        // Kept with the job: says that its estimate is for this many pages, not the bottom of a range.
+        $expected = array_filter(array_map(static fn ($d) => $d['payload']['expect_pages'] ?? $d['payload']['expect_results'] ?? null, $definitions));
+        $job->options = $options + ($expected === [] ? [] : ['expected_pages' => (int) reset($expected)]);
         $job->save();
 
         try {
@@ -423,6 +426,10 @@ final class Jobs
             $clean['crawl_pages'] = max(1, min(10000, (int) $clean['crawl_pages']));
         }
 
+        if (isset($clean['results'])) {
+            $clean['results'] = max(100, min(1000, (int) $clean['results']));
+        }
+
         if (isset($clean['depth'])) {
             $clean['depth'] = max(10, min(100, (int) $clean['depth']));
         }
@@ -476,6 +483,7 @@ final class Jobs
             'currency' => (string) ($job->currency ?: Billing::CURRENCY_OWN),
             'estimate' => $job->estimate,
             'estimate_high' => $job->estimate_high,
+            'expected_pages' => $job->option('expected_pages'),
             'spent' => round((float) $job->spent, 6),
             'trigger' => $job->trigger,
             'queue' => $job->queue,

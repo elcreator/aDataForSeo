@@ -112,8 +112,13 @@
         n = Number(n);
         return currencySymbol(currency || (S.boot && S.boot.currency) || 'USD') + n.toFixed(n > 0 && n < 0.1 ? 4 : 2);
     }
+    /** A crawl: the price of the pages the site has, and the most it can cost if the crawl finds more. */
+    function pagesPrice(amount, high, currency) {
+        return '≈ ' + money(amount, null, currency) + (Number(high) > Number(amount) + 1e-9 ? ' ' + t('ui_at_most', { price: money(high, null, currency) }) : '');
+    }
     function estimateText(e, currency) {
         if (!e || e.amount === null || e.unknown) { return t('ui_price_unknown'); }
+        if (e.basis === 'pages' || e.pages) { return pagesPrice(e.amount, e.high, currency); }
         if (e.high !== null && e.high !== undefined && Number(e.high) > Number(e.amount) + 1e-9) { return money(e.low, null, currency) + ' – ' + money(e.high, null, currency); }
         return (e.exact ? '' : '≈ ') + money(e.amount, null, currency);
     }
@@ -149,7 +154,21 @@
         if (r.errors) { m += ' ' + Object.keys(r.errors).map(function (k) { return r.errors[k]; }).join(' '); }
         return m;
     }
-    function notice(target, kind, text) { clear(target); if (text) { add(target, h('div', { 'class': 'sx-alert sx-alert-' + kind, role: kind === 'error' ? 'alert' : 'status', text: text })); } }
+    function notice(target, kind, text) { clear(target); if (text) { add(target, h('div', { 'class': 'sx-alert sx-alert-' + kind, role: kind === 'error' ? 'alert' : 'status' }, kind === 'error' ? accountText(text) : text)); } }
+    function errorBox(r) { return h('div', { 'class': 'sx-alert sx-alert-error' }, accountText(errMsg(r))); }
+
+    function openAccount() {
+        clear($('sx-modal-root'));
+        if (!$('sx-wizard').hidden) { S.wizard = 'closed'; $('sx-wizard').hidden = true; }
+        go('account');
+    }
+    /** A sentence that names the Account tab, with the name opening that tab; text nodes only. */
+    function accountText(text) {
+        var name = t('ui_tab_account');
+        var at = text.lastIndexOf(name);
+        if (at < 0) { return h('span', { text: text }); }
+        return h('span', null, [text.slice(0, at), h('a', { href: '#', text: name, onclick: function (e) { e.preventDefault(); openAccount(); } }), text.slice(at + name.length)]);
+    }
 
     function modal(title, body, actions) {
         var root = $('sx-modal-root');
@@ -413,10 +432,6 @@
         paintSite(clear($('sx-domain')));
         var s = clear($('sx-summary'));
         var key = b.key || {};
-        var openAccount = function () {
-            if (!$('sx-wizard').hidden) { S.wizard = 'closed'; $('sx-wizard').hidden = true; }
-            go('account');
-        };
         var accountBtn = btn(t('ui_tab_account'), { small: true, icon: 'user', cls: 'sx-open-account', title: t('ui_key_title'), onclick: openAccount });
         add(accountBtn, attentionDot());
         // The data-source label opens the Account tab too: a button dressed as the label.
@@ -485,22 +500,35 @@
     function runJob(kind, options, after) {
         options = options || {};
         api('POST', '/jobs/estimate', { kind: kind, options: options }).then(function (r) {
-            if (!r || r.ok === false) { (needsAccount(r) ? accountModal : modal)(t('kind_' + kind), [h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })]); return; }
+            if (!r || r.ok === false) { (needsAccount(r) ? accountModal : modal)(t('kind_' + kind), [errorBox(r)]); return; }
             var e = r.estimate;
             var cur = r.currency;
+            var m;
+            if (r.pages) { e.pages = r.pages; }
+            var part = r.pages && r.pages.part;
+            var size = r.pages ? { known: num(r.pages.known), limit: num(r.pages.limit), value: num(r.pages.value) } : {};
+            var sizeKey = 'ui_' + (kind === 'coverage' ? 'results' : 'pages') + '_';
             var body = [
                 h('p', { text: t('ui_kind_help_' + kind) }),
+                r.pages ? h('div', { 'class': 'sx-alert sx-alert-info' }, [
+                    h('p', { text: t(sizeKey + (part ? 'part' : 'whole'), size) }),
+                    part && r.pages.value > r.pages.limit ? btn(t(sizeKey + 'all', Object.assign({ price: r.pages.all === null ? t('ui_price_unknown') : '≈ ' + money(r.pages.all, null, cur) }, size)), { small: true, onclick: function () {
+                        m.close();
+                        var more = {};
+                        more[r.pages.option] = r.pages.value;
+                        runJob(kind, Object.assign({}, options, more), after);
+                    } }) : null
+                ]) : null,
                 h('p', null, [t('ui_estimate') + ': ', h('b', { text: estimateText(e, cur) })]),
                 e.unknown ? h('div', { 'class': 'sx-alert sx-alert-warn', text: t('ui_estimate_unknown_help') }) : null,
                 r.steps && r.steps.length ? table([t('ui_step'), t('ui_endpoint'), { label: t('ui_estimate'), num: true }], r.steps.map(function (s) {
                     return h('tr', null, [h('td', { text: s.name }), h('td', null, h('code', { text: s.endpoint })), h('td', { 'class': 'num', text: estimateText(s.estimate, cur) })]);
                 })) : null
             ];
-            var m;
             var start = btn(t('ui_start'), { primary: true, icon: 'play', disabled: !S.boot.flags.may_spend, onclick: function (b) {
                 b.disabled = true;
                 api('POST', '/jobs', { kind: kind, options: options }).then(function (res) {
-                    if (!res || res.ok === false) { add(m.body, h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(res) })); if (needsAccount(res)) { add(m.body, tryButton()); } b.disabled = false; return; }
+                    if (!res || res.ok === false) { add(m.body, errorBox(res)); if (needsAccount(res)) { add(m.body, tryButton()); } b.disabled = false; return; }
                     m.close();
                     live(t('ui_job_started'));
                     refreshJobs().then(function () { if (after) { after(res.job); } else { go('jobs'); } });

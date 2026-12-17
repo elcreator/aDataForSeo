@@ -26,10 +26,16 @@
         var tier = select([['', t('ui_all_tiers')], ['P1', 'P1'], ['P2', 'P2'], ['P3', 'P3']], f.tier);
         var status = select([['', t('ui_all_statuses')], ['exists', t('target_status_exists')], ['not_indexed', t('target_status_not_indexed')], ['missing', t('target_status_missing')], ['needs_locale', t('target_status_needs_locale')]], f.status);
         [tier, status].forEach(function (s) { s.addEventListener('change', function () { f.tier = tier.value; f.status = status.value; go('matrix'); }); });
-        add(main, h('div', { 'class': 'sx-toolbar' }, [tier, status, h('span', { 'class': 'sx-grow' }), exportLinks('matrix')]));
+        var bar = h('div', { 'class': 'sx-toolbar' }, [runButton('research'), runButton('difficulty'), tier, status, h('span', { 'class': 'sx-grow' }), exportLinks('matrix')]);
+        add(main, bar);
         var q = '?tier=' + encodeURIComponent(f.tier) + '&status=' + encodeURIComponent(f.status);
         loading(main, '/matrix' + q, function (holder, r) {
-            if (!r.targets.length) { add(holder, empty('th', t('ui_matrix_empty'))); return; }
+            if (!r.targets.length) {
+                if (f.tier || f.status) { add(holder, empty('search', t('ui_nothing_found'))); return; }
+                bar.hidden = true;
+                add(holder, emptyRun('th', t('ui_matrix_empty'), 'research'));
+                return;
+            }
             add(holder, h('p', { 'class': 'sx-muted' }, t('ui_matrix_totals', { targets: num(r.totals.targets), real: num(r.totals.demand_real), raw: num(r.totals.demand_raw), ratio: r.totals.ratio === null ? '—' : r.totals.ratio })));
             add(holder, h('div', { 'class': 'sx-panel' }, table([t('ui_tier'), t('ui_page'), t('ui_keyword'), { label: t('ui_demand'), num: true }, { label: t('ui_raw'), num: true }, { label: 'KD', num: true }, { label: t('ui_score'), num: true }, t('ui_status'), ''], r.targets.map(function (tg) {
                 var actions = h('div', { 'class': 'sx-toolbar', style: 'margin:0' });
@@ -88,7 +94,7 @@
         api('POST', '/targets/' + tg.id + '/preview', { kind: 'seo_fields' }).then(function (r) {
             var inputs = {};
             var body = [];
-            if (!r || r.ok === false) { body.push(h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })); }
+            if (!r || r.ok === false) { body.push(errorBox(r)); }
             else {
                 if (!S.boot.flags.sseo) { body.push(sseoMissing()); }
                 (r.changes || []).forEach(function (ch) {
@@ -103,7 +109,7 @@
                 var fields = {};
                 Object.keys(inputs).forEach(function (k) { fields[k] = inputs[k].value; });
                 api('POST', '/targets/' + tg.id + '/apply', { kind: 'seo_fields', fields: fields }).then(function (res) {
-                    if (!res || res.ok === false) { add(m.body, h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(res) })); b.disabled = false; return; }
+                    if (!res || res.ok === false) { add(m.body, errorBox(res)); b.disabled = false; return; }
                     m.close();
                     live(t('ui_applied'));
                 });
@@ -115,7 +121,7 @@
         var doc = input('number', tg.document_id || '', { min: '0' });
         var m = modal(t('ui_assign'), [h('p', { text: t('ui_assign_help') }), field(t('field_document_id'), doc)], [btn(t('ui_save'), { primary: true, onclick: function () {
             api('POST', '/targets/' + tg.id + '/document', { document_id: Number(doc.value) || 0 }).then(function (r) {
-                if (!r || r.ok === false) { add(m.body, h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })); return; }
+                if (!r || r.ok === false) { add(m.body, errorBox(r)); return; }
                 m.close();
                 go('matrix');
             });
@@ -124,11 +130,18 @@
 
     R.keywords = function (main) {
         var f = S.data.kwFilter || (S.data.kwFilter = { target: '', q: '', page: 1 });
-        var q = input('text', f.q, { placeholder: t('ui_search') });
-        q.addEventListener('change', function () { f.q = q.value; f.page = 1; go('keywords'); });
-        add(main, h('div', { 'class': 'sx-toolbar' }, [q, f.target ? btn(t('ui_clear_filter'), { small: true, onclick: function () { f.target = ''; go('keywords'); } }) : null, h('span', { 'class': 'sx-grow' }), exportLinks('keywords')]));
+        var q = input('search', f.q, { placeholder: t('ui_keywords_search'), 'aria-label': t('ui_keywords_search') });
+        var find = function () { f.q = q.value; f.page = 1; go('keywords'); };
+        q.addEventListener('change', find);
+        var bar = h('div', { 'class': 'sx-toolbar' }, [runButton('research'), q, btn(t('ui_find'), { icon: 'search', onclick: find }), f.target ? btn(t('ui_clear_filter'), { small: true, onclick: function () { f.target = ''; go('keywords'); } }) : null, h('span', { 'class': 'sx-grow' }), exportLinks('keywords')]);
+        add(main, bar);
         loading(main, '/keywords?target=' + encodeURIComponent(f.target) + '&q=' + encodeURIComponent(f.q) + '&page=' + f.page, function (holder, r) {
-            if (!r.keywords.length) { add(holder, empty('key', t('ui_keywords_empty'))); return; }
+            if (!r.keywords.length) {
+                if (f.q || f.target) { add(holder, empty('search', t('ui_nothing_found'))); return; }
+                bar.hidden = true;
+                add(holder, emptyRun('key', t('ui_keywords_empty'), 'research'));
+                return;
+            }
             add(holder, h('div', { 'class': 'sx-panel' }, table([t('ui_keyword'), t('ui_lang'), { label: t('ui_volume'), num: true }, t('ui_counts'), t('ui_class'), t('ui_source')], r.keywords.map(function (k) {
                 return h('tr', null, [
                     h('td', null, [k.keyword, k.brand ? badge(t('ui_brand')) : null, k.origin ? badge(t('ui_origin')) : null]),
@@ -151,9 +164,10 @@
     };
 
     R.rankings = function (main) {
-        add(main, h('div', { 'class': 'sx-toolbar' }, [h('span', { 'class': 'sx-grow' }), exportLinks('rankings')]));
+        var bar = h('div', { 'class': 'sx-toolbar' }, [runButton('track'), h('span', { 'class': 'sx-grow' }), exportLinks('rankings')]);
+        add(main, bar);
         loading(main, '/rankings', function (holder, r) {
-            if (!r.rows.length) { add(holder, empty('line-chart', t('ui_rankings_empty'))); return; }
+            if (!r.rows.length) { bar.hidden = true; add(holder, emptyRun('line-chart', t('ui_rankings_empty'), 'track')); return; }
             add(holder, h('div', { 'class': 'sx-panel' }, table([t('ui_keyword')].concat(r.dates.map(function (d) { return { label: d, num: true }; })).concat([{ label: t('ui_change'), num: true }]), r.rows.map(function (row) {
                 return h('tr', null, [h('td', null, [row.keyword, (row.features || []).indexOf('ai_overview') >= 0 ? badge('AI') : null])].concat(r.dates.map(function (d) {
                     var p = row.positions[d];
@@ -167,7 +181,7 @@
         var f = S.data.issueFilter || (S.data.issueFilter = { status: 'open' });
         var status = select([['open', t('status_open')], ['applied', t('status_applied')], ['ignored', t('status_ignored')], ['resolved', t('status_resolved')], ['all', t('ui_all_statuses')]], f.status);
         status.addEventListener('change', function () { f.status = status.value; go('issues'); });
-        add(main, h('div', { 'class': 'sx-toolbar' }, [status, h('span', { 'class': 'sx-grow' }), exportLinks('issues')]));
+        add(main, h('div', { 'class': 'sx-toolbar' }, [runButton('coverage'), runButton('audit'), runButton('competitors'), status, h('span', { 'class': 'sx-grow' }), exportLinks('issues')]));
         loading(main, '/issues?status=' + encodeURIComponent(f.status), function (holder, r) {
             if (!r.issues.length) { add(holder, empty('check', t('ui_issues_empty'))); return; }
             add(holder, h('div', { 'class': 'sx-panel' }, table([t('ui_severity'), t('ui_finding'), 'URL', t('ui_status'), ''], r.issues.map(function (i) {
@@ -201,7 +215,7 @@
 
     R.explorer = function (main) {
         // Raw requests go to the site's own DataForSEO account; through ai.artur.work there is nothing to send them to.
-        if (isGateway()) { add(main, h('div', { 'class': 'sx-alert sx-alert-info', text: t('ui_gateway_explorer') })); return; }
+        if (isGateway()) { add(main, h('div', { 'class': 'sx-alert sx-alert-info' }, accountText(t('ui_gateway_explorer')))); return; }
         var x = S.data.explorer || (S.data.explorer = { endpoint: 'dataforseo_labs/google/keyword_suggestions/live', payload: '[{"keyword": "byty atlantida", "location_code": 2203, "language_code": "cs", "limit": 20}]' });
         var endpoint = input('text', x.endpoint);
         var payload = h('textarea', { rows: 8, text: x.payload });

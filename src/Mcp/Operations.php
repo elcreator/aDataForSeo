@@ -66,7 +66,7 @@ final class Operations
     {
         $result = (new Jobs())->estimate((string) ($args['kind'] ?? ''), self::site($args), (array) ($args['options'] ?? []), $actor);
 
-        return ['estimate' => $result['estimate']->toArray(), 'steps' => $result['steps']];
+        return ['estimate' => $result['estimate']->toArray(), 'steps' => $result['steps']] + ($result['pages'] === null ? [] : ['pages' => $result['pages']]);
     }
 
     /** Mutating: the same Fixes service and the same permission checks as the page. */

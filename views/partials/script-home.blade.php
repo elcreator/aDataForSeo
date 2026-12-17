@@ -102,7 +102,8 @@
             var failed = rs.filter(function (r) { return !r || r.ok === false || !r.estimate; });
             var unknown = failed.length > 0 || rs.some(function (r) { return r.estimate.unknown; });
             total = unknown ? null : rs.reduce(function (s, r) { return s + Number(r.estimate.high || r.estimate.amount); }, 0);
-            estimate.textContent = t('ui_wiz_first_run', { price: total === null ? t('ui_price_unknown') : money(total, null, S.boot.currency) });
+            var expected = unknown ? 0 : rs.reduce(function (s, r) { return s + Number(r.pages ? r.estimate.amount : r.estimate.high || r.estimate.amount); }, 0);
+            estimate.textContent = t('ui_wiz_first_run', { price: total === null ? t('ui_price_unknown') : pagesPrice(expected, total, S.boot.currency).replace(/^≈ /, '') });
             if (failed.length) { notice(err, 'error', errMsg(failed[0])); }
         });
         add(panel, h('div', { 'class': 'sx-toolbar' }, [btn(t('ui_back'), { onclick: function () { w.step = 2; R.wizard(); } }), btn(t('ui_wiz_run'), { primary: true, icon: 'play', disabled: !S.boot.flags.may_spend, onclick: function (b) {
@@ -170,22 +171,60 @@
         });
     };
 
-    function runBar() {
+    /** Why a check cannot be started now: 'own' (needs a DataForSEO account), 'research' (needs its keywords first), 'spend' (no permission), or null. */
+    function runBlock(kind) {
         var done = (S.boot.state && S.boot.state.kinds_done) || [];
+        if (isGateway()) { if (kind === 'research' || kind === 'track' || kind === 'competitors') { return 'own'; } }
+        else if ((kind === 'difficulty' || kind === 'track' || kind === 'competitors') && done.indexOf('research') < 0) { return 'research'; }
+        return S.boot.flags.may_spend ? null : 'spend';
+    }
+
+    /** Why it cannot start, in words, with the button that clears the way. */
+    function blockedBy(why, kind) {
+        var name = t('kind_' + kind);
+        if (why === 'own') { return [t('ui_gateway_needs_own', { what: name }), null]; }
+        if (why === 'research') { return [t('ui_run_after_research', { what: name }), S.boot.flags.may_spend ? btn(t('kind_research'), { primary: true, icon: 'play', onclick: function () { runJob('research'); } }) : null]; }
+        return [t('ui_run_no_permission', { what: name }), null];
+    }
+
+    var RUN_ICONS = { coverage: 'eye', audit: 'stethoscope', research: 'search', difficulty: 'signal', track: 'line-chart', competitors: 'users' };
+
+    /** The button of one check. One that cannot start stays clickable and says why. */
+    function runButton(kind, options) {
+        var why = runBlock(kind);
+        var start = function () { if (isGateway() && kind === 'difficulty') { difficultyDialog(); } else { runJob(kind); } };
+        var explain = function () {
+            var reason = blockedBy(why, kind);
+            var body = [h('div', { 'class': 'sx-alert sx-alert-info' }, why === 'own' ? accountText(reason[0]) : reason[0])];
+            if (why === 'own') { accountModal(t('kind_' + kind), body); return; }
+            var m = modal(t('kind_' + kind), body, reason[1] ? [reason[1]] : []);
+            if (reason[1]) { reason[1].addEventListener('click', function () { m.close(); }); }
+        };
+        return btn(t('kind_' + kind), Object.assign({ icon: RUN_ICONS[kind], cls: why ? 'is-muted' : null, title: why ? blockedBy(why, kind)[0] : t('ui_kind_help_' + kind), onclick: why ? explain : start }, options || {}));
+    }
+
+    /** An empty screen that a check fills: the button that runs it, or what stands in its way and the button for that. */
+    function emptyRun(iconName, text, kind) {
+        var why = runBlock(kind);
+        var name = t('kind_' + kind);
+        var running = S.jobs.some(function (j) { return j.kind === kind && (j.active || j.status === 'awaiting_approval'); });
+        var el = empty(iconName, text);
+        if (running) {
+            add(el, [h('p', { text: t('ui_run_going', { what: name }) }), btn(t('ui_tab_jobs'), { icon: 'tasks', onclick: function () { go('jobs'); } })]);
+        } else if (why && why !== 'own') {
+            var reason = blockedBy(why, kind);
+            add(el, [h('p', { text: reason[0] }), reason[1]]);
+        } else {
+            // Without a DataForSEO account the button explains that itself, as in the bar of all checks.
+            add(el, [h('p', { text: t('ui_kind_help_' + kind) }), runButton(kind, { primary: true, cls: null })]);
+        }
+        return el;
+    }
+
+    function runBar() {
         var bar = h('div', { 'class': 'sx-panel' }, [h('h2', { text: t('ui_run_title') })]);
-        var row = h('div', { 'class': 'sx-runbar' });
-        var gateway = isGateway();
-        if (gateway) { add(bar, h('p', { 'class': 'sx-muted sx-small', text: t('ui_gateway_limits') })); }
-        [['coverage', 'eye'], ['audit', 'stethoscope'], ['research', 'search'], ['difficulty', 'signal'], ['track', 'line-chart'], ['competitors', 'users']].forEach(function (k) {
-            // Through ai.artur.work nothing needs the research job; what needs keyword records explains itself instead of failing.
-            var ownOnly = gateway && (k[0] === 'research' || k[0] === 'track' || k[0] === 'competitors');
-            var needsResearch = !gateway && (k[0] === 'difficulty' || k[0] === 'track' || k[0] === 'competitors') && done.indexOf('research') < 0;
-            var onclick = function () { runJob(k[0]); };
-            if (ownOnly) { onclick = function () { accountModal(t('kind_' + k[0]), [h('div', { 'class': 'sx-alert sx-alert-info', text: t('ui_gateway_needs_own', { what: t('kind_' + k[0]) }) })]); }; }
-            else if (gateway && k[0] === 'difficulty') { onclick = difficultyDialog; }
-            add(row, btn(t('kind_' + k[0]), { icon: k[1], cls: ownOnly ? 'is-muted' : null, disabled: needsResearch || !S.boot.flags.may_spend, title: needsResearch ? t('ui_needs_research') : (ownOnly ? t('ui_gateway_needs_own', { what: t('kind_' + k[0]) }) : t('ui_kind_help_' + k[0])), onclick: onclick }));
-        });
-        add(bar, row);
+        if (isGateway()) { add(bar, h('p', { 'class': 'sx-muted sx-small', text: t('ui_gateway_limits') })); }
+        add(bar, h('div', { 'class': 'sx-runbar' }, Object.keys(RUN_ICONS).map(function (kind) { return runButton(kind); })));
         return bar;
     }
 
@@ -252,7 +291,7 @@
         if (!item) { go('home'); return; }
         api('POST', '/issues/' + item.id + '/preview', {}).then(function (r) {
             var body = [h('p', null, [h('b', null, pageLink(item.url, item.edit_id))]), linkedFrom(item)];
-            if (!r || r.ok === false) { body.push(h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })); }
+            if (!r || r.ok === false) { body.push(errorBox(r)); }
             var inputs = {};
             if (r && r.ok !== false) {
                 if (r.advice) { body.push(advice(r.advice)); }
@@ -275,7 +314,7 @@
                     var payload = { fields: {} };
                     Object.keys(inputs).forEach(function (f) { if (r.fix === 'redirect') { payload.new_url = inputs[f].value; } else { payload.fields[f] = inputs[f].value; } });
                     api('POST', '/issues/' + item.id + '/apply', payload).then(function (res) {
-                        if (!res || res.ok === false) { add(m.body, h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(res) })); b.disabled = false; return; }
+                        if (!res || res.ok === false) { add(m.body, errorBox(res)); b.disabled = false; return; }
                         live(t('ui_applied'));
                         next();
                     });
@@ -297,7 +336,7 @@
         ], [btn(t('ui_create_draft'), { primary: true, icon: 'file-o', onclick: function (b) {
             b.disabled = true;
             api('POST', '/targets/' + tg.id + '/apply', { kind: 'draft', parent: Number(parent.value) || 0, pagetitle: title.value }).then(function (r) {
-                if (!r || r.ok === false) { add(m.body, h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })); b.disabled = false; return; }
+                if (!r || r.ok === false) { add(m.body, errorBox(r)); b.disabled = false; return; }
                 m.close();
                 live(t('ui_draft_created', { id: r.target.document_id }));
                 go(S.tab);
@@ -309,8 +348,9 @@
     // Jobs
     // ------------------------------------------------------------------
 
-    /** "low – high" when the price depends on the answer (an audit: one page up to the crawl limit). */
-    function estimateRange(x, currency) {
+    /** "low – high" when the price depends on the answer; a crawl of a known number of pages has one price and a top. */
+    function estimateRange(x, currency, pages) {
+        if (pages && x.estimate > 0) { return pagesPrice(x.estimate, x.estimate_high, currency); }
         var ranged = x.estimate !== null && Number(x.estimate_high) > Number(x.estimate) + 1e-9;
         return ranged ? money(x.estimate, null, currency) + ' – ' + money(x.estimate_high, null, currency) : money(x.estimate, null, currency);
     }
@@ -328,7 +368,7 @@
                 h('td', null, [h('b', { text: j.kind_label }), j.trigger !== 'manual' ? h('span', { 'class': 'sx-muted', text: ' · ' + j.trigger }) : null]),
                 h('td', null, [badge(t('status_' + j.status), j.status), j.error ? h('div', { 'class': 'sx-small sx-down', text: j.error }) : null, j.status === 'waiting' && j.wake_at ? h('div', { 'class': 'sx-small sx-muted', text: t('ui_wakes', { when: when(j.wake_at) }) }) : null]),
                 h('td', null, h('div', { 'class': 'sx-progress', title: j.progress + '%' }, h('div', { style: 'width:' + j.progress + '%' }))),
-                h('td', { 'class': 'num', text: estimateRange(j, j.currency) }),
+                h('td', { 'class': 'num', text: estimateRange(j, j.currency, j.expected_pages), title: j.expected_pages ? t('ui_pages_expected', { n: num(j.expected_pages) }) : null }),
                 h('td', { 'class': 'num', text: money(j.spent, null, j.currency) }),
                 h('td', { 'class': 'sx-small', text: when(j.created_at) }),
                 h('td', null, actions)
@@ -338,12 +378,12 @@
 
     function jobDetails(j) {
         api('GET', '/jobs/' + encodeURIComponent(j.uuid)).then(function (r) {
-            if (!r || r.ok === false) { modal(j.kind_label, [h('div', { 'class': 'sx-alert sx-alert-error', text: errMsg(r) })]); return; }
+            if (!r || r.ok === false) { modal(j.kind_label, [errorBox(r)]); return; }
             var job = r.job;
             modal(job.kind_label, [
                 table([t('ui_step'), t('ui_status'), t('ui_endpoint'), { label: t('ui_estimate'), num: true }, { label: t('ui_spent'), num: true }], (job.steps || []).map(function (s) {
                     return h('tr', null, [h('td', { text: s.name }), h('td', null, [badge(t('status_' + s.status), s.status), s.error ? h('div', { 'class': 'sx-small sx-down', text: s.error }) : null]),
-                        h('td', null, s.endpoint ? h('code', { text: s.endpoint }) : '—'), h('td', { 'class': 'num', text: s.estimate === null ? (s.kind === 'post' || s.kind === 'live' || s.kind === 'gw_submit' ? t('ui_price_unknown') : '—') : estimateRange(s, job.currency) }), h('td', { 'class': 'num', text: money(s.cost, null, job.currency) })]);
+                        h('td', null, s.endpoint ? h('code', { text: s.endpoint }) : '—'), h('td', { 'class': 'num', text: s.estimate === null ? (s.kind === 'post' || s.kind === 'live' || s.kind === 'gw_submit' ? t('ui_price_unknown') : '—') : estimateRange(s, job.currency, job.expected_pages) }), h('td', { 'class': 'num', text: money(s.cost, null, job.currency) })]);
                 })),
                 Object.keys(job.result || {}).length ? h('pre', { 'class': 'sx-json', text: JSON.stringify(job.result, null, 2) }) : null
             ]);

@@ -7,6 +7,12 @@
 - **Unknown is never zero.** When the price cannot be known in advance (a deep
   SERP, a result count only the answer will tell) the job waits for a manager's
   approval; after the first run the estimate is calibrated from the ledger.
+- **An audit is priced by the pages the site has**: what the last complete crawl met,
+  else the sitemap, else the published documents. The "Pages to crawl" limit is the
+  most it can cost, and that is what the budgets are checked against. Index coverage
+  through ai.artur.work is priced the same way, by the pages Google returned last time.
+- **A list cut off by its limit proves nothing about the rest**: when Google has more
+  results than index coverage may read, no page is reported as missing from Google.
 - **The response's `cost` is the truth** and is booked before the answer is used.
   `task_get` answers repeat the price of the task already charged and are booked
   at 0; when DataForSEO refunds a search shorter than asked, the refund is booked

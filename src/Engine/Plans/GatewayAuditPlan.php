@@ -2,6 +2,7 @@
 
 namespace Elcreator\aDataForSeo\Engine\Plans;
 
+use Elcreator\aDataForSeo\Analysis\SiteSize;
 use Elcreator\aDataForSeo\Api\Context;
 use Elcreator\aDataForSeo\Models\Job;
 use Elcreator\aDataForSeo\Models\Project;
@@ -22,8 +23,11 @@ final class GatewayAuditPlan extends Plan
             $body['javascript'] = true;
         }
 
+        $steps = self::gateway('audit_run', 'audit', $body);
+        $steps[0]['payload']['expect_pages'] = SiteSize::pages($project);
+
         return array_merge(
-            self::gateway('audit_run', 'audit', $body),
+            $steps,
             [['name' => 'audit', 'kind' => 'analyse', 'payload' => ['analyser' => 'gw_audit', 'wait' => 'audit_run_wait']]]
         );
     }

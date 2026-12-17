@@ -5,6 +5,7 @@ namespace Elcreator\aDataForSeo\Analysis\Gateway;
 use Elcreator\aDataForSeo\Analysis\IndexCoverage;
 use Elcreator\aDataForSeo\Analysis\Serp;
 use Elcreator\aDataForSeo\Engine\Analyser;
+use Elcreator\aDataForSeo\Engine\Plans\CoveragePlan;
 use Elcreator\aDataForSeo\Engine\Runtime;
 use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Models\Step;
@@ -39,10 +40,14 @@ final class CoverageResult extends Analyser
             }
         }
 
+        $limit = (int) ($rt->step('cov')?->param('body.maxPages') ?? 0);
+        $read = (int) ($answer['pagesChecked'] ?? 0);
+        $partial = $limit > 0 && $read >= $limit && CoveragePlan::isCutOff(count((array) ($answer['urls'] ?? [])), $read);
+
         return IndexCoverage::conclude($rt, $indexed, array_filter([
             'source' => 'gateway',
             'note' => isset($answer['note']) ? mb_substr((string) $answer['note'], 0, 300) : null,
             'data_fetched_at' => $answer['fetchedAt'] ?? null,
-        ], static fn ($v) => $v !== null));
+        ], static fn ($v) => $v !== null), $partial);
     }
 }

@@ -9,9 +9,9 @@ use Elcreator\aDataForSeo\Engine\Plans\Plan;
 use Elcreator\aDataForSeo\Engine\Runtime;
 use Elcreator\aDataForSeo\Integrations\Sites;
 use Elcreator\aDataForSeo\Integrations\SSeo;
+use Elcreator\aDataForSeo\Models\Issue;
 use Elcreator\aDataForSeo\Models\Step;
 use Elcreator\aDataForSeo\Models\Target;
-use Elcreator\aDataForSeo\Support\Config;
 use Elcreator\aDataForSeo\Support\UrlMap;
 
 /**
@@ -53,7 +53,9 @@ final class IndexCoverage extends Analyser
         }
 
         // Results fill the page: there may be more. Ask for a deeper page, within the cap.
-        if ($items >= $page * CoveragePlan::DEPTH && $page < (int) Config::limit('coverage_pages', 3)) {
+        $full = $items >= $page * CoveragePlan::DEPTH;
+
+        if ($full && $page < CoveragePlan::pages($rt->job, $project)) {
             $market = $project->primaryMarket();
             $next = $page + 1;
 
@@ -66,7 +68,7 @@ final class IndexCoverage extends Analyser
             ];
         }
 
-        return self::conclude($rt, $indexed);
+        return self::conclude($rt, $indexed, [], $full);
     }
 
     /**
@@ -76,9 +78,11 @@ final class IndexCoverage extends Analyser
      *
      * @param array<string, string> $indexed
      * @param array<string, mixed> $summaryExtra added to the summary the page shows
+     * @param bool $partial the limit ended the list, not Google: a page that is not in it may well be
+     *        in Google, so nothing is said about such pages
      * @return array{output: array, result: array}
      */
-    public static function conclude(Runtime $rt, array $indexed, array $summaryExtra = []): array
+    public static function conclude(Runtime $rt, array $indexed, array $summaryExtra = [], bool $partial = false): array
     {
         $project = $rt->project;
         $sitemapStep = $rt->step('sitemap');
@@ -104,7 +108,7 @@ final class IndexCoverage extends Analyser
         $notIndexed = array_diff_key($sitemap, $indexed);
         $extra = array_diff_key($indexed, $sitemap);
 
-        foreach ($notIndexed as $url) {
+        foreach ($partial ? [] : $notIndexed as $url) {
             $resource = $map->resolve($url);
             $fix = 'manual';
             $details = ['reason' => 'not_in_site_results'];
@@ -136,16 +140,22 @@ final class IndexCoverage extends Analyser
         }
 
         $issues = ClosedPages::without($issues, $map);
-        $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'coverage', $issues);
+        $counts = IssueBook::sync((int) $project->getKey(), (int) $rt->job->getKey(), 'coverage', $issues, $partial ? ['sitemap_missing', 'nothing_indexed', 'indexed_not_in_sitemap'] : null);
 
-        self::markTargets($rt, $notIndexed);
+        if ($partial) {
+            Issue::query()->where('project_id', $project->getKey())->where('code', 'not_indexed')->where('status', Issue::OPEN)->get()
+                ->each(static fn (Issue $i) => isset($indexed[UrlMap::normalise((string) $i->url)]) ? $i->forceFill(['status' => Issue::RESOLVED])->save() : null);
+        } else {
+            self::markTargets($rt, $notIndexed);
+        }
 
         $summary = [
             'sitemap' => count($sitemap),
             'sitemap_source' => $source,
             'indexed' => count($indexed),
             'indexed_in_sitemap' => count($sitemap) - count($notIndexed),
-            'not_indexed' => count($notIndexed),
+            'not_indexed' => $partial ? null : count($notIndexed),
+            'partial' => $partial,
             'extra' => count($extra),
             'checked_at' => Carbon::now()->toIso8601String(),
         ] + $summaryExtra;

@@ -83,8 +83,9 @@
         var b = S.boot;
         // The DataForSEO panel is always about the site's own account, whichever way the site pays now.
         var key = (b.keys && b.keys.own) || b.key || {};
-        add(main, billingPanel());
-        add(main, gatewayPanel());
+        // Two columns on a desktop: the two short panels beside the tall one.
+        var right = h('div');
+        add(main, h('div', { 'class': 'sx-pair' }, [h('div', null, [billingPanel(), gatewayPanel()]), right]));
         var env = radios(t('field_env'), envChoices(key), key.env || 'prod');
         var login = input('text', '', { placeholder: key.login || '', autocomplete: 'username' });
         var password = input('password', '', { autocomplete: 'new-password', placeholder: key.present && key.env !== 'demo' ? t('ui_password_keep') : '' });
@@ -95,7 +96,7 @@
         env.addEventListener('change', syncCredentials);
         syncCredentials();
         var keyMsg = h('div');
-        add(main, h('div', { 'class': 'sx-panel' }, [
+        add(right, h('div', { 'class': 'sx-panel' }, [
             h('h2', { text: t('ui_key_title') }),
             h('p', { 'class': 'sx-muted' }, [key.present ? t('ui_key_present', { login: key.login || t('ui_env_demo'), env: key.env }) : t('ui_key_missing'),
                 key.verified_at ? ' · ' + t('ui_verified', { when: when(key.verified_at) }) : '']),
@@ -173,6 +174,7 @@
         var seeds = h('textarea', { rows: 3, text: ((p.settings || {}).seeds || []).join('\n') });
         var brands = input('text', ((p.settings || {}).brand_terms || []).join(', '));
         var crawl = input('number', (p.settings || {}).crawl_pages || 200, { min: '10', max: '10000' });
+        var results = input('number', (p.settings || {}).coverage_results || 300, { min: '100', max: '1000', step: '100' });
         var writer = radios(t('field_writer'), [['template', t('ui_writer_template'), t('ui_writer_template_help')], ['gateway', t('ui_writer_gateway'), t('ui_writer_gateway_help')]], (p.settings || {}).writer === 'gateway' ? 'gateway' : 'template');
         var own = p.budget.own || {};
         var monthly = input('number', own.monthly_cap === null ? '' : own.monthly_cap, { step: '0.5', placeholder: String(p.budget.monthly_cap) });
@@ -193,7 +195,7 @@
                 mode, field(t('field_domain'), domain, further ? t('ui_domain_smultisite') : null),
                 field(t('field_country'), country), languages,
                 siteLanguages, field(t('field_competitors'), competitors, t('ui_competitors_help')),
-                field(t('field_brand_terms'), brands, t('ui_brand_help')), field(t('field_crawl_pages'), crawl, t('ui_crawl_help'))
+                field(t('field_brand_terms'), brands, t('ui_brand_help')), field(t('field_crawl_pages'), crawl, t('ui_crawl_help')), field(t('field_coverage_results'), results, t('ui_coverage_results_help'))
             ]),
             field(t('field_places'), places, t('ui_places_help')),
             field(t('field_seeds'), seeds, t('ui_seeds_help')),
@@ -219,7 +221,7 @@
                     markets: [{ country: country.value, location_code: market.country.toUpperCase() === country.value.toUpperCase() ? market.location_code : c.location_code, languages: languages.value, geo: parsePlaces(places.value) }].concat((p.markets || []).slice(1)),
                     competitors: competitors.value, monthly_cap: monthly.value, job_cap: jobCap.value, approve_above: approve.value,
                     schedule: scheduleValues,
-                    settings: { site_languages: siteLanguages.value, seeds: seeds.value, brand_terms: brands.value, crawl_pages: crawl.value, writer: writer.value, weights: weightValues }
+                    settings: { site_languages: siteLanguages.value, seeds: seeds.value, brand_terms: brands.value, crawl_pages: crawl.value, coverage_results: results.value, writer: writer.value, weights: weightValues }
                 }).then(function (r) {
                     bt.disabled = false;
                     if (!r || r.ok === false) { notice(msg, 'error', errMsg(r)); return; }

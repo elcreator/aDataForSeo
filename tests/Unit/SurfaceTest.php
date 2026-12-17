@@ -450,6 +450,26 @@ describe('conventions', function () {
             ->and(implode("\n", adfsSources('views')))->not->toMatch('/=\s*add\(/');
     });
 
+    it('offers each check on the tab it fills, through the one button that knows what stands in its way', function () {
+        $views = dirname(__DIR__, 2) . '/views/partials/';
+        $home = (string) file_get_contents($views . 'script-home.blade.php');
+        $pro = (string) file_get_contents($views . 'script-pro.blade.php');
+        $tab = static fn (string $name): string => explode('    R.', explode('    R.' . $name . ' = function', $pro, 2)[1], 2)[0];
+
+        foreach (['matrix' => ['research', 'difficulty'], 'keywords' => ['research'], 'rankings' => ['track'], 'issues' => ['coverage', 'audit', 'competitors']] as $name => $kinds) {
+            foreach ($kinds as $kind) {
+                expect($tab($name))->toContain("runButton('" . $kind . "')");
+            }
+        }
+
+        expect($tab('matrix'))->toContain("t('ui_matrix_empty'), 'research')")
+            ->and($tab('keywords'))->toContain("t('ui_keywords_empty'), 'research')")
+            ->and($tab('rankings'))->toContain("t('ui_rankings_empty'), 'track')")
+            // No account: the sign-up popup, whichever tab the button is on.
+            ->and($home)->toMatch("/if \\(why === 'own'\\) \\{ accountModal\\(/")
+            ->and($home)->toContain('return runButton(kind); })');
+    });
+
     it('has an Account tab, opened from the header badge, that stops offering demo data after a real login', function () {
         $views = dirname(__DIR__, 2) . '/views/partials/';
         $core = (string) file_get_contents($views . 'script-core.blade.php');
@@ -457,7 +477,7 @@ describe('conventions', function () {
         $home = (string) file_get_contents($views . 'script-home.blade.php');
 
         expect($core)->toContain("list.push(['account'")
-            ->and($core)->toMatch("/var openAccount = function[\\s\\S]{0,200}go\\('account'\\)/")
+            ->and($core)->toMatch("/function openAccount\\(\\)[\\s\\S]{0,200}go\\('account'\\)/")
             ->and($core)->toMatch("/cls: 'sx-open-account'[^}]*onclick: openAccount/")
             // A red dot on the Account button and tab while on demo data.
             ->and($core)->toMatch("/function accountNeedsAttention[\\s\\S]{0,200}return !!key\\.present && key\\.env === 'demo'/")

@@ -64,6 +64,9 @@
     .sx-panel h2 { margin: 0 0 .6rem; font-size: 1rem; }
     .sx-panel h3 { margin: .8rem 0 .4rem; font-size: .9rem; }
     .sx-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: 1rem; }
+    .sx-toolbar > select, .sx-toolbar > input { width: auto; max-width: 100%; }
+    .sx-toolbar > input[type=search] { width: 17rem; }
+    .sx-btn.is-muted { opacity: .65; }
     .sx-or { display: flex; align-items: center; gap: .75rem; margin: 1.5rem 0 1rem; color: var(--sx-muted); font-size: .85rem; }
     .sx-or::before, .sx-or::after { content: ''; flex: 1; border-top: 1px solid var(--sx-border); }
     /* Buttons under fields, also past the empty message holder between them. */
@@ -123,7 +126,7 @@
     .sx-progress > div { height: 100%; background: var(--sx-accent); }
 
     .sx-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .8rem 1rem; }
-    .sx-field { display: flex; flex-direction: column; gap: .25rem; }
+    .sx-field { display: flex; flex-direction: column; gap: .25rem; padding-top: 4px; }
     .sx-field label, .sx-label { font-weight: 600; font-size: .85rem; }
     .sx-field .sx-help { color: var(--sx-muted); font-size: .78rem; }
     .sx-field .sx-err { color: var(--sx-danger); font-size: .78rem; }
@@ -134,7 +137,7 @@
     .sx-chip button:hover { color: var(--sx-danger); }
     .sx-chip button:focus-visible { outline: 2px solid var(--sx-accent); }
     .sx-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-    .sx-fieldset legend { font-weight: 600; font-size: .85rem; padding: 0; margin-bottom: .25rem; }
+    .sx-fieldset legend { font-weight: 600; font-size: .85rem; padding: 4px 0 0; margin-bottom: .25rem; }
     .sx-radios { display: flex; flex-direction: column; gap: .35rem; }
     .sx-radio { display: flex; align-items: flex-start; gap: .5rem; padding: .45rem .6rem; border: 1px solid var(--sx-border); border-radius: 6px; background: var(--sx-control); cursor: pointer; }
     .sx-radio:has(input:checked) { border-color: var(--sx-accent); background: var(--sx-accent-soft); }
@@ -142,7 +145,7 @@
     .sx-radio b { font-weight: 600; display: block; }
     .sx-radio small { color: var(--sx-muted); display: block; }
     .sx-radio:focus-within { outline: 2px solid var(--sx-accent); outline-offset: 1px; }
-    input[type=text], input[type=password], input[type=number], select, textarea { font: inherit; padding: .4rem .55rem; border: 1px solid var(--sx-border); border-radius: 6px; background: var(--sx-control); color: var(--sx-text); width: 100%; }
+    input[type=text], input[type=search], input[type=password], input[type=number], select, textarea { font: inherit; padding: .4rem .55rem; border: 1px solid var(--sx-border); border-radius: 6px; background: var(--sx-control); color: var(--sx-text); width: 100%; }
     textarea { min-height: 7rem; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .8rem; }
     pre.sx-json { background: var(--sx-code-bg); color: var(--sx-code-text); padding: .8rem; border-radius: 6px; overflow: auto; max-height: 30rem; font-size: .75rem; }
 
@@ -168,8 +171,11 @@
     .sx-variant { display: grid; gap: .25rem; padding: .5rem .75rem; border: 1px solid var(--sx-border); border-radius: 4px; word-break: break-word; }
     .sx-variant .sx-btn { justify-self: start; }
     .sx-empty { text-align: center; padding: 2.5rem 1rem; color: var(--sx-muted); }
+    .sx-empty p { max-width: 40rem; margin-left: auto; margin-right: auto; }
     .sx-empty i { font-size: 2rem; display: block; margin-bottom: .5rem; }
     .sx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .sx-money { font-variant-numeric: tabular-nums; }
     @media (max-width: 700px) { .sx-cards { grid-template-columns: 1fr; } }
+    /* The screen, not the frame: beside the document tree the module is narrower than the desktop it is on. */
+    @media (min-device-width: 1024px) { .sx-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 1rem; align-items: start; } }
 </style>

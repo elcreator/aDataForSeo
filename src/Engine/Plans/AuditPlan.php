@@ -2,6 +2,7 @@
 
 namespace Elcreator\aDataForSeo\Engine\Plans;
 
+use Elcreator\aDataForSeo\Analysis\SiteSize;
 use Elcreator\aDataForSeo\Api\Client;
 use Elcreator\aDataForSeo\Api\Context;
 use Elcreator\aDataForSeo\Models\Job;
@@ -33,7 +34,7 @@ final class AuditPlan extends Plan
                 'store_raw_html' => false,
                 'check_spell' => false,
                 'calculate_keyword_density' => false,
-            ]]]],
+            ]], 'expect_pages' => SiteSize::pages($project)]],
             ['name' => 'crawl_wait', 'kind' => 'wait', 'payload' => ['of' => 'crawl']],
             ['name' => 'summary', 'kind' => 'live', 'endpoint' => 'on_page/summary/{id}', 'payload' => ['ref' => 'crawl', 'get' => true]],
             $read('pages', 'on_page/pages', ['limit' => 1000], false),

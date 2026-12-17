@@ -523,7 +523,8 @@ final class AdfsFakeGateway implements Transport
                     return [$this->quoteFailure[0], json_encode(['type' => 'error', 'error' => $this->quoteFailure[1]])];
                 }
 
-                [$low, $high] = $this->quotes[$op] ?? [0.01, 0.02];
+                $quote = $this->quotes[$op] ?? [0.01, 0.02];
+                [$low, $high] = $quote instanceof Closure ? $quote($data) : $quote;
 
                 return [200, json_encode(['object' => 'seo.quote', 'operation' => $op, 'low' => $low, 'high' => $high, 'currency' => 'EUR'])];
             }
