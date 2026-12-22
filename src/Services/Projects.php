@@ -71,8 +71,32 @@ final class Projects
         return $project->domain_key === Sites::DEFAULT || Sites::site((string) $project->domain_key) !== null;
     }
 
-    /** @throws WorkbenchException for a site that is not there */
+    /**
+     * The project of a site, created on first use.
+     *
+     * @throws WorkbenchException for a site that is not there
+     */
     public static function current(string $site = 'default'): Project
+    {
+        $project = self::peek($site);
+
+        if (!$project->exists && $project->domain_key !== Sites::DEFAULT) {
+            self::current();
+        }
+
+        if (!$project->exists || $project->isDirty()) {
+            $project->save();
+        }
+
+        return $project;
+    }
+
+    /**
+     * The same project without saving anything: an unsaved one when the site has none yet.
+     *
+     * @throws WorkbenchException for a site that is not there
+     */
+    public static function peek(string $site = 'default'): Project
     {
         $domainKey = self::keyFor($site);
         $project = self::find($domainKey);
@@ -81,20 +105,20 @@ final class Projects
         if ($project !== null) {
             // The domain of a further site is sMultisite's to change.
             if ($domainKey !== Sites::DEFAULT && $row !== null && $row['domain'] !== '' && $project->domain !== $row['domain']) {
-                $project->forceFill(['domain' => $row['domain']])->save();
+                $project->forceFill(['domain' => $row['domain']]);
             }
 
             return $project;
         }
 
         if ($domainKey !== Sites::DEFAULT) {
-            return self::createFor($row);
+            return self::draftFor($row);
         }
 
         $site = (string) evo()->getConfig('site_url', '');
         $host = (string) preg_replace('/^www\./', '', ($row['domain'] ?? '') ?: strtolower((string) parse_url($site, PHP_URL_HOST)));
 
-        return Project::query()->create([
+        return new Project([
             'domain' => $host !== '' ? $host : 'example.com',
             'domain_key' => $domainKey,
             'markets' => [self::guessMarket($host)],
@@ -111,12 +135,12 @@ final class Projects
      *
      * @param array{key: string, domain: string} $site
      */
-    private static function createFor(array $site): Project
+    private static function draftFor(array $site): Project
     {
-        $main = self::current();
+        $main = self::peek();
         $market = self::guessMarket((string) preg_replace('/:\d+$/', '', $site['domain']));
 
-        return Project::query()->create([
+        return new Project([
             'domain' => $site['domain'] !== '' ? $site['domain'] : 'example.com',
             'domain_key' => $site['key'],
             'markets' => [$market],

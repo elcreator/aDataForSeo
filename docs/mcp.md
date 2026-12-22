@@ -3,7 +3,9 @@
 With [eMCP](https://github.com/evolution-cms/emcp) installed, agents get
 `adataforseo.coverage`, `.audit`, `.matrix`, `.serp`, `.rankings` and `.estimate`,
 plus `.apply_fix`, `.create_draft`, `.start_job` and `.undo_change` behind eMCP's
-write gate, with exactly the permissions of the token's manager. Fix previews
+write gate, with exactly the permissions of the token's manager: without
+`adataforseo` the tools are not listed, and `.start_job` needs `adataforseo_spend`.
+Fix previews
 accept the same `fields` and `new_url` overrides as applying; estimates and job
 starts accept the same `options`. Drafts remain unpublished, undo refuses later
 edits, and jobs still obey budgets and the module's approval gate. Undo can delete

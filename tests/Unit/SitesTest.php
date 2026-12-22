@@ -73,6 +73,26 @@ it('creates a project per domain with its own market and the way the main site p
     expect(Projects::current('shop')->domain)->toBe('obchod.example.cz');
 });
 
+it('looks at a site without saving its project, its new domain or the main project', function () {
+    $draft = Projects::peek('shop');
+    expect($draft->exists)->toBeFalse()
+        ->and($draft->only(['domain', 'billing', 'monthly_cap']))->toBe(['domain' => 'shop.example.pl', 'billing' => 'gateway', 'monthly_cap' => 3.0])
+        ->and(Project::query()->count())->toBe(1);
+
+    Projects::current('shop');
+    $this->rows[1]['domain'] = 'obchod.example.cz';
+    Sites::fake($this->rows);
+    expect(Projects::peek('shop')->domain)->toBe('obchod.example.cz')
+        ->and(Project::query()->where('domain_key', 'shop')->value('domain'))->toBe('shop.example.pl');
+
+    Project::query()->delete();
+    Projects::peek('shop');
+    expect(Project::query()->count())->toBe(0);
+
+    Projects::current('shop');
+    expect(Project::query()->orderBy('id')->pluck('domain_key')->all())->toBe(['default', 'shop']);
+});
+
 it('refuses a site that is not there or is switched off, and creates nothing', function (string $site) {
     expect(fn () => Projects::current($site))->toThrow(WorkbenchException::class)
         ->and(Project::query()->count())->toBe(1);

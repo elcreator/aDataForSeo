@@ -16,6 +16,13 @@ namespace EvolutionCMS\eMCP\Contracts {
         interface DestructiveSite extends WritesSite {}
     }
 
+    if (!interface_exists(RequiresPermission::class)) {
+        interface RequiresPermission
+        {
+            public static function permission(): string|array;
+        }
+    }
+
     if (!interface_exists(ToolProvider::class)) {
         interface ToolProvider
         {

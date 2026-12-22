@@ -10,6 +10,7 @@ use Elcreator\aDataForSeo\Models\Project;
 use Elcreator\aDataForSeo\Models\Ranking;
 use Elcreator\aDataForSeo\Models\Target;
 use Elcreator\aDataForSeo\Services\Actor;
+use Elcreator\aDataForSeo\Services\Projects;
 use Elcreator\aDataForSeo\Services\WorkbenchException;
 use Elcreator\aDataForSeo\Support\EventLog;
 use Illuminate\Database\Capsule\Manager as Capsule;
@@ -48,8 +49,26 @@ it('returns empty reports without provisioning a project on a read', function ()
             'targets' => [], 'totals' => ['targets' => 0, 'demand_real' => 0, 'demand_raw' => 0, 'ratio' => null],
         ])
         ->and(Operations::rankings($actor))->toBe(['dates' => [], 'rows' => []])
+        ->and(Operations::coverage($actor))->toBe(['coverage' => null, 'not_indexed' => []])
         ->and(fn () => Operations::serp($actor, ['target' => 1]))->toThrow(WorkbenchException::class)
         ->and(Project::query()->count())->toBe(0);
+});
+
+it('estimates a job before the project exists, for the same price and without creating it', function () {
+    adfsAdmin();
+    adfsUser(5, []);
+    adfsDemoKey();
+    $args = ['kind' => 'audit', 'options' => ['crawl_pages' => 100]];
+    $this->project->delete();
+
+    $before = Operations::estimate(Actor::for(1), $args);
+    expect(fn () => Operations::estimate(Actor::for(5), $args))->toThrow(WorkbenchException::class)
+        ->and(Project::query()->count())->toBe(0);
+
+    Projects::current();
+    expect(Project::query()->count())->toBe(1)
+        ->and($before['estimate']['amount'])->toBe(0.015)
+        ->and(Operations::estimate(Actor::for(1), $args))->toBe($before);
 });
 
 it('combines matrix filters and uses the returned target id to retrieve its saved SERP', function () {

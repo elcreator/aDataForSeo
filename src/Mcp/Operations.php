@@ -22,7 +22,12 @@ final class Operations
     public static function coverage(Actor $actor, array $args = []): array
     {
         $actor->authorize();
-        $project = self::site($args);
+        $project = self::existing($args);
+
+        if ($project === null) {
+            return ['coverage' => null, 'not_indexed' => []];
+        }
+
         $job = Job::query()->where('project_id', $project->getKey())->where('kind', 'coverage')->where('status', Job::DONE)->orderByDesc('finished_at')->first();
 
         return [
@@ -64,7 +69,10 @@ final class Operations
 
     public static function estimate(Actor $actor, array $args = []): array
     {
-        $result = (new Jobs())->estimate((string) ($args['kind'] ?? ''), self::site($args), (array) ($args['options'] ?? []), $actor);
+        $actor->authorize();
+        // Priced with the project the first visit would create, without creating it.
+        $project = Projects::peek(is_string($args['site'] ?? null) ? $args['site'] : '');
+        $result = (new Jobs())->estimate((string) ($args['kind'] ?? ''), $project, (array) ($args['options'] ?? []), $actor);
 
         return ['estimate' => $result['estimate']->toArray(), 'steps' => $result['steps']] + ($result['pages'] === null ? [] : ['pages' => $result['pages']]);
     }

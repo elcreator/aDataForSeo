@@ -13,6 +13,7 @@ use Elcreator\aDataForSeo\Mcp\Tools\StartJobTool;
 use Elcreator\aDataForSeo\Mcp\Tools\UndoChangeTool;
 use Elcreator\aDataForSeo\Models\Job;
 use EvolutionCMS\eMCP\Contracts\DestructiveSite;
+use EvolutionCMS\eMCP\Contracts\RequiresPermission;
 use EvolutionCMS\eMCP\Contracts\WritesSite;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
@@ -81,4 +82,12 @@ it('registers the mutations behind the write gate and routes them to service ope
 
     expect(is_subclass_of(EstimateTool::class, WritesSite::class))->toBeFalse()
         ->and(is_subclass_of(UndoChangeTool::class, DestructiveSite::class))->toBeTrue();
+});
+
+it('asks eMCP for the permission each tool needs and hints exactly the reads as read-only', function () {
+    foreach ((new ToolProvider())->tools() as $class) {
+        expect(is_subclass_of($class, RequiresPermission::class))->toBeTrue()
+            ->and($class::permission())->toBe($class === StartJobTool::class ? 'adataforseo_spend' : 'adataforseo')
+            ->and(count((new ReflectionClass($class))->getAttributes(IsReadOnly::class)))->toBe(is_subclass_of($class, WritesSite::class) ? 0 : 1, $class);
+    }
 });

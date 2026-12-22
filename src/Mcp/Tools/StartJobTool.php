@@ -13,6 +13,8 @@ use Laravel\Mcp\Server\Attributes\Name;
 #[Description('Starts background work that can cost money. Review adataforseo.estimate with the same kind and options first. Requires adataforseo_spend and respects job and monthly caps; unknown or high estimates wait for approval in the module. Returns the job uuid, status, estimate and spent amount.')]
 class StartJobTool extends Tool implements WritesSite
 {
+    protected const PERMISSION = 'adataforseo_spend';
+
     protected function operation(): string
     {
         return 'startJob';
