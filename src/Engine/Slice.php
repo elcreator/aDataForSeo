@@ -95,7 +95,7 @@ final class Slice
             }
 
             if (!$rt->hasBackendFor($step->kind)) {
-                return $this->fail($job, Lang::get('aDataForSeo::global.error_no_key'));
+                return $this->fail($job, Lang::get('aDataForSeo::global.' . (Billing::jobIsGateway($job) ? Keys::gatewayMissing($principal) : 'error_no_key')));
             }
 
             $job->forceFill(['phase' => $step->name, 'heartbeat_at' => Carbon::now()])->save();

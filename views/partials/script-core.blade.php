@@ -382,6 +382,12 @@
         return list;
     }
 
+    /** An ai.artur.work key is saved but this server cannot read it. The site's one concerns whoever pays from it or may replace it. */
+    function unreadableKey(key) {
+        var u = (key && key.unreadable) || {};
+        return !!u.own || (!!u.site && (!key.present || S.boot.flags.may_manage));
+    }
+
     /** The account wants attention while the module runs on demo data. */
     function accountNeedsAttention() {
         var key = (S.boot && S.boot.key) || {};
@@ -435,7 +441,7 @@
         var accountBtn = btn(t('ui_tab_account'), { small: true, icon: 'user', cls: 'sx-open-account', title: t('ui_key_title'), onclick: openAccount });
         add(accountBtn, attentionDot());
         // The data-source label opens the Account tab too: a button dressed as the label.
-        var label = key.present ? (key.env === 'demo' ? t('ui_env_demo') : (key.env === 'sandbox' ? t('ui_env_sandbox') : (key.env === 'gateway' ? t('ui_env_gateway') : t('ui_env_prod')))) : t('ui_no_key');
+        var label = key.present ? (key.env === 'demo' ? t('ui_env_demo') : (key.env === 'sandbox' ? t('ui_env_sandbox') : (key.env === 'gateway' ? t('ui_env_gateway') : t('ui_env_prod')))) : (unreadableKey(key) ? t('ui_gateway_unreadable_badge') : t('ui_no_key'));
         var kind = !key.present ? 'high' : (key.env === 'prod' ? 'done' : 'medium');
         add(s, h('span', { 'class': 'sx-account' }, [
             accountBtn,

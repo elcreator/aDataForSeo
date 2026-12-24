@@ -63,7 +63,8 @@ class SettingsController extends Controller
                     $verified = $credentials === null ? null : Keys::verify($credentials, $key);
                 } catch (\Elcreator\aDataForSeo\Api\ApiException $e) {
                     // A login that does not work replaces nothing (a typo must not lock someone out of the demo).
-                    $previous === null ? $key->delete() : $key->forceFill($previous)->save();
+                    // Raw attributes: forceFill() would encode the JSON column twice.
+                    $previous === null ? $key->delete() : $key->setRawAttributes($previous)->save();
 
                     throw $e;
                 }

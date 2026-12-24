@@ -142,9 +142,10 @@ final class Keys
     }
 
     /** Backlinks and LLM Mentions are shown only while their subscription date is in the future. */
-    public static function subscriptionActive(?array $subscriptions, string $name): bool
+    public static function subscriptionActive(mixed $subscriptions, string $name): bool
     {
-        $date = $subscriptions[$name] ?? null;
+        // A string is a row that an earlier version encoded twice: the page still opens, the next check repairs it.
+        $date = is_array($subscriptions) ? ($subscriptions[$name] ?? null) : null;
 
         if (!is_string($date) || trim($date) === '') {
             return false;
@@ -188,6 +189,35 @@ final class Keys
     // The ai.artur.work key
     // ------------------------------------------------------------------
 
+    /**
+     * Is a gateway key saved for this manager (`own`) or for the site that this server cannot read?
+     *
+     * A restored database, a site moved without `core/custom/adataforseo.secret`, a rebuilt
+     * container: the page says so instead of asking for a key as if none had been saved.
+     *
+     * @return array{own: bool, site: bool}
+     */
+    public static function gatewayUnreadable(int $userId): array
+    {
+        $broken = static fn (?Key $key): bool => $key !== null && trim((string) $key->password_enc) !== '' && Crypt::decrypt($key->password_enc) === null;
+
+        return ['own' => $broken(self::userKey($userId, self::PROVIDER_GATEWAY)), 'site' => $broken(self::siteKey(self::PROVIDER_GATEWAY))];
+    }
+
+    /** The error to show when there is no gateway key to pay with: `$missing`, unless a saved one cannot be read. */
+    public static function gatewayMissing(Principal $principal, string $missing = 'error_no_key'): string
+    {
+        return in_array(true, self::gatewayUnreadable($principal->id), true) ? 'error_gateway_key_unreadable' : $missing;
+    }
+
+    /** The row {@see self::gatewayFor()} pays with: the manager's own, unless it is missing or unreadable. */
+    public static function gatewayRow(int $userId): ?Key
+    {
+        $own = self::userKey($userId, self::PROVIDER_GATEWAY);
+
+        return $own !== null && !self::gatewayUnreadable($userId)['own'] ? $own : (self::siteKey(self::PROVIDER_GATEWAY) ?? $own);
+    }
+
     /** The manager's own gateway key, else the site's, else none. */
     public static function gatewayFor(Principal $principal): ?Gateway\Credentials
     {
@@ -200,9 +230,24 @@ final class Keys
         return null;
     }
 
+    /**
+     * A key readable only with an old site secret is written again under the current one, so a
+     * rotation (or a move to ADATAFORSEO_SECRET) finishes by itself on first use.
+     */
     public static function gatewayCredentialsOf(Key $key): ?Gateway\Credentials
     {
-        $apiKey = Crypt::decrypt($key->password_enc);
+        $stored = $key->password_enc;
+        $apiKey = Crypt::decrypt($stored);
+
+        if ($apiKey !== null && Crypt::needsRotation($stored)) {
+            $sealed = Crypt::encrypt($apiKey);
+
+            // Only over the value just read: a key saved meanwhile must not be put back.
+            if (Key::query()->whereKey($key->getKey())->where('password_enc', $stored)->toBase()->update(['password_enc' => $sealed]) > 0) {
+                $key->password_enc = $sealed;
+                $key->syncOriginalAttribute('password_enc');
+            }
+        }
 
         return $apiKey === null || trim($apiKey) === '' ? null : new Gateway\Credentials($apiKey, (string) $key->scope, (int) $key->getKey());
     }
@@ -256,12 +301,13 @@ final class Keys
     /** The gateway key as the page sees it: shaped like {@see self::describe()} so one header serves both. */
     public static function describeGateway(Principal $principal): array
     {
-        $key = self::userKey($principal->id, self::PROVIDER_GATEWAY) ?? self::siteKey(self::PROVIDER_GATEWAY);
+        $key = self::gatewayRow($principal->id);
         $credentials = self::gatewayFor($principal);
         $meta = (array) ($key?->subscriptions ?? []);
 
         return [
             'present' => $credentials !== null,
+            'unreadable' => self::gatewayUnreadable($principal->id),
             'source' => $credentials?->source,
             'env' => 'gateway',
             'login' => $credentials?->masked(),

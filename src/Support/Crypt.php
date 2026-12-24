@@ -15,7 +15,8 @@ use RuntimeException;
  *
  * Rotation: put the old secret in `ADATAFORSEO_SECRET_PREVIOUS` (comma or space
  * separated) and set the new one; values still readable under an old secret
- * are rewritten under the current one on first use (`needsRotation()`).
+ * stay readable. The ai.artur.work key is also rewritten under the current one on
+ * first use ({@see Keys::gatewayCredentialsOf()}); the DataForSEO password is not.
  */
 final class Crypt
 {

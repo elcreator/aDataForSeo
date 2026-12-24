@@ -109,6 +109,17 @@ in the environment also work.
   own DataForSEO account (DataForSEO's terms keep keyword and search-result records out of resale); the module says so
   instead of failing. The gateway address is `gateway.url` in the configuration.
 
+The ai.artur.work key is encrypted with the same secret as the login (`ADATAFORSEO_SECRET`, or the generated
+`core/custom/adataforseo.secret`). You do not need to know that secret, but back it up with the database:
+
+- *Moving to `ADATAFORSEO_SECRET`*: the generated file is still read as the previous secret, and the key is rewritten
+  under the new one the first time it is used.
+- *Rotating*: put the old value in `ADATAFORSEO_SECRET_PREVIOUS` (comma-separated for several) and set the new
+  `ADATAFORSEO_SECRET`. The key is rewritten on first use. A DataForSEO login is not: save it again before you remove
+  the old secret.
+- *Losing it* (restored database, rebuilt container, site moved without the file): the module says that the key cannot
+  be read, with the Connect button right there. Connecting again replaces it.
+
 **Titles and descriptions written by AI** (optional, off by default): in Settings, set "Title and description
 suggestions" to ai.artur.work. Every title or description fix then gets a **Suggest with AI** button. The first click
 shows the price, the second writes three variants from the page's own data (its search, title, text, place, the pages

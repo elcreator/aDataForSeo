@@ -103,7 +103,7 @@ final class GatewayWriter
         $credentials = Keys::gatewayFor($this->actor->principal());
 
         if ($credentials === null) {
-            throw WorkbenchException::refused('error_writer_no_key');
+            throw WorkbenchException::refused(Keys::gatewayMissing($this->actor->principal(), 'error_writer_no_key'));
         }
 
         return [new Client($credentials), self::body($this->project, $subject)];

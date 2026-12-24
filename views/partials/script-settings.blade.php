@@ -35,7 +35,10 @@
     function gatewayPanel() {
         var b = S.boot;
         var key = (b.keys && b.keys.gateway) || {};
-        var scope = b.flags.may_manage ? 'site' : 'user';
+        // An unreadable key is replaced or removed first, the manager's own before the site's.
+        var lost = key.unreadable || {};
+        var broken = lost.own ? 'user' : (lost.site && b.flags.may_manage ? 'site' : null);
+        var scope = broken || (b.flags.may_manage ? 'site' : 'user');
         var pasted = input('password', '', { autocomplete: 'off', placeholder: key.present ? t('ui_password_keep') : '' });
         var msg = h('div');
         var topUp = gatewayLink(key.top_up_url, key.gateway_url);
@@ -49,7 +52,8 @@
 
         return h('div', { 'class': 'sx-panel' }, [
             h('h2', { text: t('ui_gateway_title') }),
-            h('p', { 'class': 'sx-muted', text: key.present ? facts.join(' · ') : t('ui_gateway_missing') }),
+            unreadableKey(key) ? h('div', { 'class': 'sx-alert sx-alert-error', role: 'alert', text: t('ui_gateway_unreadable') }) : null,
+            key.present || !unreadableKey(key) ? h('p', { 'class': 'sx-muted', text: key.present ? facts.join(' · ') : t('ui_gateway_missing') }) : null,
             h('p', { 'class': 'sx-muted sx-small', text: t('ui_gateway_connect_help') }),
             h('div', { 'class': 'sx-toolbar' }, [
                 h('a', { 'class': 'sx-btn sx-btn-primary', href: url('/gateway/connect?scope=' + scope), target: '_top' }, [icon('key'), ' ', t('ui_gateway_connect')]),
@@ -72,8 +76,8 @@
                 key.present ? btn(t('ui_verify'), { icon: 'refresh', onclick: function () {
                     api('POST', '/gateway/verify', {}).then(function (r) { notice(msg, r && r.ok !== false ? 'ok' : 'error', r && r.ok !== false ? t('ui_key_verified') : errMsg(r)); if (r && r.ok !== false) { reloadBoot(); } });
                 } }) : null,
-                key.present && b.flags.may_manage ? btn(t('ui_gateway_remove'), { danger: true, onclick: function () {
-                    api('POST', '/key/delete', { scope: key.scope || scope, provider: 'gateway' }).then(function (r) { if (!r || r.ok === false) { notice(msg, 'error', errMsg(r)); return; } reloadBoot(); });
+                broken || (key.present && b.flags.may_manage) ? btn(t('ui_gateway_remove'), { danger: true, onclick: function () {
+                    api('POST', '/key/delete', { scope: broken || key.scope || scope, provider: 'gateway' }).then(function (r) { if (!r || r.ok === false) { notice(msg, 'error', errMsg(r)); return; } reloadBoot(); });
                 } }) : null
             ])
         ]);

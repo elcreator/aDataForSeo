@@ -89,7 +89,7 @@ final class Jobs
         [$client, $definitions] = $this->plan($job, $project, $actor->principal());
 
         if ($client === null) {
-            throw WorkbenchException::refused('error_no_key', [], ['project' => $project->getKey()]);
+            throw WorkbenchException::refused(Billing::jobIsGateway($job) ? Keys::gatewayMissing($actor->principal()) : 'error_no_key', [], ['project' => $project->getKey()]);
         }
 
         // Kept with the job: says that its estimate is for this many pages, not the bottom of a range.

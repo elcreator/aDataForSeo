@@ -4,7 +4,7 @@
     // ------------------------------------------------------------------
 
     R.wizard = function () {
-        var w = S.data.wiz || (S.data.wiz = { step: S.boot.key.present ? 2 : 1, env: signedIn(S.boot.key) ? S.boot.key.env : 'demo', login: '', password: '' });
+        var w = S.data.wiz || (S.data.wiz = { step: S.boot.key.present ? 2 : 1, env: signedIn(S.boot.key) ? S.boot.key.env : (unreadableKey(S.boot.key) ? 'gateway' : 'demo'), login: '', password: '' });
         if (signedIn(S.boot.key) && w.env === 'demo') { w.env = S.boot.key.env; }
         var box = clear($('sx-wizard'));
         box.hidden = false;
@@ -31,6 +31,7 @@
             if (w.env === 'gateway') {
                 // Connect (no key to copy) or paste one; a key already connected is simply kept.
                 var connected = S.boot.keys && S.boot.keys.gateway && S.boot.keys.gateway.present;
+                if (unreadableKey(S.boot.keys && S.boot.keys.gateway)) { add(panel, h('div', { 'class': 'sx-alert sx-alert-error', role: 'alert', text: t('ui_gateway_unreadable') })); }
                 add(panel, h('p', { 'class': 'sx-muted', text: connected ? t('ui_gateway_present', { key: S.boot.keys.gateway.login }) : t('ui_gateway_connect_help') }));
                 add(panel, h('p', null, h('a', { 'class': 'sx-btn sx-btn-primary', href: url('/gateway/connect?scope=site'), target: '_top' }, [icon('key'), ' ', t('ui_gateway_connect')])));
                 add(panel, h('div', { 'class': 'sx-form' }, [field(t('field_gateway_key'), gatewayKey, t('ui_gateway_key_help'))]));

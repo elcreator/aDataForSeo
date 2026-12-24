@@ -53,7 +53,8 @@ class GatewayController extends Controller
                     $verified = Keys::verifyGateway(Keys::gatewayCredentialsOf($key), $key);
                 } catch (ApiException $e) {
                     // A key that does not work replaces nothing: a typo must not lock someone out.
-                    $previous === null ? $key->delete() : $key->forceFill($previous)->save();
+                    // Raw attributes: forceFill() would encode the JSON column twice.
+                    $previous === null ? $key->delete() : $key->setRawAttributes($previous)->save();
 
                     throw $e;
                 }
@@ -66,11 +67,11 @@ class GatewayController extends Controller
     public function verify(): JsonResponse
     {
         return $this->respond(function () {
-            $key = Keys::userKey($this->actor()->userId(), Keys::PROVIDER_GATEWAY) ?? Keys::siteKey(Keys::PROVIDER_GATEWAY);
+            $key = Keys::gatewayRow($this->actor()->userId());
             $credentials = $key === null ? null : Keys::gatewayCredentialsOf($key);
 
             if ($credentials === null) {
-                throw WorkbenchException::invalid('error_no_key');
+                throw WorkbenchException::invalid(Keys::gatewayMissing($this->actor()->principal()));
             }
 
             Keys::verifyGateway($credentials, $key);
