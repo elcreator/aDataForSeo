@@ -80,6 +80,17 @@ class GatewayController extends Controller
         }, 'spend');
     }
 
+    /** Is the key in use still accepted? Asked by the page on load and when its window gets the focus back. */
+    public function state(): JsonResponse
+    {
+        return $this->respond(function () {
+            $accepted = Keys::gatewayAccepted($this->actor()->principal());
+
+            // Null when the gateway did not say: the page then keeps what it knew.
+            return ['rejected' => $accepted === null ? null : !$accepted, 'key' => Keys::describeGateway($this->actor()->principal())];
+        });
+    }
+
     /** Send the browser to the gateway's consent page. `scope=site` connects the site-wide key. */
     public function connect(Request $request): RedirectResponse
     {

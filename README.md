@@ -109,6 +109,12 @@ in the environment also work.
   own DataForSEO account (DataForSEO's terms keep keyword and search-result records out of resale); the module says so
   instead of failing. The gateway address is `gateway.url` in the configuration.
 
+**Remove the key** in Account deletes it from this site only; it stays valid on ai.artur.work until you delete it in your
+profile there. If it is deleted, rotated or restricted there, the module says so on every tab while the key is in use, else in Account (it asks when the page opens
+and when its window gets the focus back) and offers **Reconnect to ai.artur.work**, which replaces the saved key. An
+ai.artur.work account has one connected key per site, so do not connect a personal key and the site-wide key with the same
+account: only the last one works.
+
 The ai.artur.work key is encrypted with the same secret as the login (`ADATAFORSEO_SECRET`, or the generated
 `core/custom/adataforseo.secret`). You do not need to know that secret, but back it up with the database:
 

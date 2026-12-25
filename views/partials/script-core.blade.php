@@ -9,7 +9,7 @@
     var LANG = document.documentElement.getAttribute('lang') || 'en';
     var POLL_MS = 3000;
 
-    var S = { boot: null, site: storedSite(), tab: 'home', jobs: [], cards: [], timer: null, wizard: null, data: {} };
+    var S = { boot: null, site: storedSite(), tab: 'home', jobs: [], cards: [], timer: null, wizard: null, data: {}, gatewayKey: { of: '', rejected: false, at: 0, request: 0 } };
     var R = {}; // tab renderers
 
     /** The sMultisite domain the page is about, remembered in this browser; '' is the main site. */
@@ -388,6 +388,57 @@
         return !!u.own || (!!u.site && (!key.present || S.boot.flags.may_manage));
     }
 
+    /**
+     * Whose ai.artur.work key a new one replaces: the one in use, or it would keep winning over
+     * (own) or be shadowed by (site) the key just connected. An unreadable one comes first.
+     */
+    function gatewayScope(key) {
+        var lost = (key && key.unreadable) || {};
+        var manage = S.boot.flags.may_manage;
+        if (lost.own) { return 'user'; }
+        if (lost.site && manage) { return 'site'; }
+        return (key && key.present && key.scope === 'user') || !manage ? 'user' : 'site';
+    }
+    function gatewayRejected() { return S.gatewayKey.rejected; }
+
+    function gatewayKeyIdentity(key) { return key && key.present ? [key.scope, key.login, key.verified_at].join('|') : ''; }
+
+    /** The key can be deleted or rotated on ai.artur.work at any time; only asking there tells. */
+    function checkGatewayKey(now) {
+        var key = S.boot && S.boot.keys && S.boot.keys.gateway;
+        var g = S.gatewayKey;
+        var of = gatewayKeyIdentity(key);
+        if (of !== g.of) { g.of = of; g.rejected = false; g.at = 0; g.request++; }
+        paintGatewayKey();
+        // Reloading the page's state happens after every action; coming back to the window always asks.
+        if (!of || (!now && Date.now() - g.at < 15000)) { return; }
+        g.at = Date.now();
+        var request = ++g.request;
+        api('GET', '/gateway/state').then(function (r) {
+            // An answer about a key replaced meanwhile says nothing about the new one.
+            if (request !== g.request || !r || r.ok === false) { return; }
+            // Replaced or removed in another tab: load the page's state again, then ask about that key.
+            if (gatewayKeyIdentity(r.key) !== g.of) { reloadBoot(); return; }
+            if (r.rejected !== null) { g.rejected = r.rejected; }
+            S.boot.keys.gateway.balance = r.key.balance;
+            if (S.boot.key && S.boot.key.env === 'gateway') { S.boot.key.balance = r.key.balance; }
+            paintHeader();
+            paintGatewayKey();
+        });
+    }
+
+    function paintGatewayKey() {
+        var box = clear($('sx-gateway-key'));
+        // A saved key that pays for nothing now matters only where it is managed.
+        if (!gatewayRejected() || !(isGateway() || S.boot.flags.writer_ai || S.tab === 'account')) { return; }
+        var own = S.boot.keys.gateway.scope === 'user';
+        var may = own ? S.boot.flags.may_spend : S.boot.flags.may_manage;
+        add(box, h('div', { 'class': 'sx-alert sx-alert-error', role: 'alert' }, [
+            h('p', null, accountText(t(own ? 'ui_gateway_rejected_own' : (may ? 'ui_gateway_rejected_site' : 'ui_gateway_rejected_ask')))),
+            may ? h('div', null, h('a', { 'class': 'sx-btn sx-btn-primary', href: url('/gateway/connect?scope=' + (own ? 'user' : 'site')), target: '_top' }, [icon('key'), ' ', t('ui_gateway_reconnect')])) : null
+        ]));
+    }
+
     /** The account wants attention while the module runs on demo data. */
     function accountNeedsAttention() {
         var key = (S.boot && S.boot.key) || {};
@@ -415,6 +466,7 @@
         S.tab = tab;
         try { history.replaceState(null, '', '#' + tab); } catch (e) { /* framed */ }
         paintTabs();
+        paintGatewayKey();
         var main = clear($('sx-main'));
         (R[tab] || R.home)(main);
     }
@@ -442,12 +494,14 @@
         add(accountBtn, attentionDot());
         // The data-source label opens the Account tab too: a button dressed as the label.
         var label = key.present ? (key.env === 'demo' ? t('ui_env_demo') : (key.env === 'sandbox' ? t('ui_env_sandbox') : (key.env === 'gateway' ? t('ui_env_gateway') : t('ui_env_prod')))) : (unreadableKey(key) ? t('ui_gateway_unreadable_badge') : t('ui_no_key'));
-        var kind = !key.present ? 'high' : (key.env === 'prod' ? 'done' : 'medium');
+        var refused = key.env === 'gateway' && gatewayRejected();
+        if (refused) { label = t('ui_gateway_rejected_badge'); }
+        var kind = !key.present || refused ? 'high' : (key.env === 'prod' ? 'done' : 'medium');
         add(s, h('span', { 'class': 'sx-account' }, [
             accountBtn,
             h('button', { type: 'button', 'class': 'sx-badge sx-badge-link is-' + kind, title: t('ui_key_title'), text: label, onclick: openAccount })
         ]));
-        if (key.balance !== null && key.balance !== undefined && (key.env === 'prod' || key.env === 'gateway')) { add(s, h('span', null, [t('ui_balance') + ': ', h('b', { text: money(key.balance, null, key.env === 'gateway' ? 'EUR' : 'USD') })])); }
+        if (!refused && key.balance !== null && key.balance !== undefined && (key.env === 'prod' || key.env === 'gateway')) { add(s, h('span', null, [t('ui_balance') + ': ', h('b', { text: money(key.balance, null, key.env === 'gateway' ? 'EUR' : 'USD') })])); }
         add(s, h('span', null, [t('ui_spent_month') + ': ', h('b', { 'class': 'sx-money', text: money(b.budget.spent_month) }), ' / ' + money(b.budget.monthly_cap)]));
     }
 
@@ -491,6 +545,7 @@
             S.boot = r;
             S.jobs = r.jobs || [];
             if (r.csrf_token) { CFG.csrf = r.csrf_token; }
+            checkGatewayKey();
             paintHeader();
             paintQueue();
             if (needsWizard()) { R.wizard(); } else { $('sx-wizard').hidden = true; go(S.tab); }
@@ -568,5 +623,7 @@
         if (hash) { S.tab = hash; }
         connectFlash();
         reloadBoot();
+        // Back from ai.artur.work's tab, where the key may just have been deleted or the balance topped up.
+        window.addEventListener('focus', function () { if (S.boot) { checkGatewayKey(true); } });
     }
 @endverbatim

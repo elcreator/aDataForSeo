@@ -3,6 +3,7 @@
 namespace Elcreator\aDataForSeo\Support;
 
 use Carbon\Carbon;
+use Elcreator\aDataForSeo\Api\ApiException;
 use Elcreator\aDataForSeo\Api\Client;
 use Elcreator\aDataForSeo\Api\Credentials;
 use Elcreator\aDataForSeo\Api\Pricing;
@@ -298,6 +299,42 @@ final class Keys
         return $summary;
     }
 
+    /**
+     * Does the gateway still accept the key in use? Its owner can delete, rotate or restrict it
+     * there at any time and nothing tells this site. Free; an accepted key's balance is refreshed.
+     * Null = not known (no readable key, or the gateway did not answer), never "rejected".
+     */
+    public static function gatewayAccepted(Principal $principal): ?bool
+    {
+        $credentials = self::gatewayFor($principal);
+
+        if ($credentials === null) {
+            return null;
+        }
+
+        $key = Key::query()->find($credentials->keyId);
+
+        // The row may have been given another key since its credentials were read.
+        if ($key !== null && self::gatewayCredentialsOf($key)?->apiKey() !== $credentials->apiKey()) {
+            $key = null;
+        }
+
+        try {
+            $account = (new Gateway\Client($credentials))->account();
+        } catch (ApiException $e) {
+            // Replaced while the gateway was answering: the refusal says nothing about the new key.
+            return $e->error === 'auth' && self::gatewayFor($principal)?->apiKey() === $credentials->apiKey() ? false : null;
+        }
+
+        if ($key !== null && is_numeric($account['balanceEur'] ?? null)) {
+            // Only while the row is as it was before asking: a key saved meanwhile has a balance of its
+            // own, and a charge booked meanwhile is not in this answer.
+            Key::query()->whereKey($key->getKey())->where('password_enc', $key->password_enc)->where('balance', $key->getRawOriginal('balance'))->update(['balance' => (float) $account['balanceEur']]);
+        }
+
+        return true;
+    }
+
     /** The gateway key as the page sees it: shaped like {@see self::describe()} so one header serves both. */
     public static function describeGateway(Principal $principal): array
     {
@@ -312,6 +349,7 @@ final class Keys
             'env' => 'gateway',
             'login' => $credentials?->masked(),
             'scope' => $key?->scope,
+            'site_saved' => self::siteKey(self::PROVIDER_GATEWAY) !== null,
             'verified_at' => $key?->verified_at?->toIso8601String(),
             'balance' => $key?->balance,
             'subscriptions' => ['backlinks' => false, 'llm_mentions' => false],

@@ -61,6 +61,7 @@
         <div class="sx-summary" id="sx-summary" role="status"></div>
     </header>
 
+    <div id="sx-gateway-key"></div>
     <div id="sx-queue"></div>
     <div id="sx-page-error"></div>
 

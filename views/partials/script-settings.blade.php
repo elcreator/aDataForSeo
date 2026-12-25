@@ -38,7 +38,20 @@
         // An unreadable key is replaced or removed first, the manager's own before the site's.
         var lost = key.unreadable || {};
         var broken = lost.own ? 'user' : (lost.site && b.flags.may_manage ? 'site' : null);
-        var scope = broken || (b.flags.may_manage ? 'site' : 'user');
+        var scope = gatewayScope(key);
+        var removable = broken || (key.present && (key.scope === 'user' ? b.flags.may_spend : b.flags.may_manage) ? key.scope : null);
+        // Their own key is the one in use, but a manager also looks after everybody else's.
+        var whose = !broken && key.present && key.scope === 'user' && b.flags.may_manage
+            ? radios(t('field_scope'), [['user', t('ui_scope_user'), t('ui_scope_user_help')], ['site', t('ui_scope_site'), t('ui_scope_site_help')]], scope) : null;
+        var connect = h('a', { 'class': 'sx-btn sx-btn-primary', href: url('/gateway/connect?scope=' + scope), target: '_top' }, [icon('key'), ' ', t('ui_gateway_connect')]);
+        var remove = removable || whose ? btn(t('ui_gateway_remove'), { danger: true, disabled: !removable, onclick: function () { removeGatewayKey(removable); } }) : null;
+        if (whose) {
+            whose.addEventListener('change', function () {
+                scope = removable = whose.value;
+                connect.href = url('/gateway/connect?scope=' + scope);
+                remove.disabled = scope === 'site' ? !key.site_saved : !b.flags.may_spend;
+            });
+        }
         var pasted = input('password', '', { autocomplete: 'off', placeholder: key.present ? t('ui_password_keep') : '' });
         var msg = h('div');
         var topUp = gatewayLink(key.top_up_url, key.gateway_url);
@@ -54,9 +67,10 @@
             h('h2', { text: t('ui_gateway_title') }),
             unreadableKey(key) ? h('div', { 'class': 'sx-alert sx-alert-error', role: 'alert', text: t('ui_gateway_unreadable') }) : null,
             key.present || !unreadableKey(key) ? h('p', { 'class': 'sx-muted', text: key.present ? facts.join(' · ') : t('ui_gateway_missing') }) : null,
-            h('p', { 'class': 'sx-muted sx-small', text: t('ui_gateway_connect_help') }),
+            h('p', { 'class': 'sx-muted sx-small', text: t('ui_gateway_connect_help') + ' ' + t('ui_gateway_one_per_site') }),
+            whose,
             h('div', { 'class': 'sx-toolbar' }, [
-                h('a', { 'class': 'sx-btn sx-btn-primary', href: url('/gateway/connect?scope=' + scope), target: '_top' }, [icon('key'), ' ', t('ui_gateway_connect')]),
+                connect,
                 topUp ? h('a', { 'class': 'sx-btn', href: topUp, target: '_blank', rel: 'noopener noreferrer' }, [icon('money'), ' ', t('ui_gateway_topup')]) : null
             ]),
             // A second, separate way in: set apart so the Connect button above is not read as this field's submit.
@@ -76,11 +90,23 @@
                 key.present ? btn(t('ui_verify'), { icon: 'refresh', onclick: function () {
                     api('POST', '/gateway/verify', {}).then(function (r) { notice(msg, r && r.ok !== false ? 'ok' : 'error', r && r.ok !== false ? t('ui_key_verified') : errMsg(r)); if (r && r.ok !== false) { reloadBoot(); } });
                 } }) : null,
-                broken || (key.present && b.flags.may_manage) ? btn(t('ui_gateway_remove'), { danger: true, onclick: function () {
-                    api('POST', '/key/delete', { scope: broken || key.scope || scope, provider: 'gateway' }).then(function (r) { if (!r || r.ok === false) { notice(msg, 'error', errMsg(r)); return; } reloadBoot(); });
-                } }) : null
+                remove
             ])
         ]);
+    }
+
+    function removeGatewayKey(scope) {
+        var m = modal(t('ui_gateway_remove'), [
+            h('p', { text: t(scope === 'user' ? 'ui_gateway_remove_own' : 'ui_gateway_remove_site') }),
+            h('p', { 'class': 'sx-muted', text: t('ui_gateway_remove_note') })
+        ], [btn(t('ui_gateway_remove'), { danger: true, onclick: function (bt) {
+            bt.disabled = true;
+            api('POST', '/key/delete', { scope: scope, provider: 'gateway' }).then(function (r) {
+                if (!r || r.ok === false) { bt.disabled = false; add(m.body, errorBox(r)); return; }
+                m.close();
+                reloadBoot();
+            });
+        } })]);
     }
 
     R.account = function (main) {

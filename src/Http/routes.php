@@ -34,6 +34,7 @@ Route::post('/key/delete', [SettingsController::class, 'deleteKey'])->name('adat
 Route::get('/gateway/connect', [GatewayController::class, 'connect'])->name('adataforseo.gateway.connect');
 Route::get('/gateway/connect/callback', [GatewayController::class, 'connectCallback'])->name('adataforseo.gateway.callback');
 Route::post('/gateway/key', [GatewayController::class, 'key'])->name('adataforseo.gateway.key');
+Route::get('/gateway/state', [GatewayController::class, 'state'])->name('adataforseo.gateway.state');
 Route::post('/gateway/verify', [GatewayController::class, 'verify'])->name('adataforseo.gateway.verify');
 
 // Jobs (estimate: adataforseo; start/approve/cancel/retry: adataforseo_spend).
