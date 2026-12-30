@@ -16,6 +16,10 @@ namespace EvolutionCMS\eMCP\Contracts {
         interface DestructiveSite extends WritesSite {}
     }
 
+    if (!interface_exists(SpendsMoney::class)) {
+        interface SpendsMoney {}
+    }
+
     if (!interface_exists(RequiresPermission::class)) {
         interface RequiresPermission
         {

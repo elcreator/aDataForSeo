@@ -14,6 +14,7 @@ use Elcreator\aDataForSeo\Mcp\Tools\UndoChangeTool;
 use Elcreator\aDataForSeo\Models\Job;
 use EvolutionCMS\eMCP\Contracts\DestructiveSite;
 use EvolutionCMS\eMCP\Contracts\RequiresPermission;
+use EvolutionCMS\eMCP\Contracts\SpendsMoney;
 use EvolutionCMS\eMCP\Contracts\WritesSite;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
@@ -82,6 +83,12 @@ it('registers the mutations behind the write gate and routes them to service ope
 
     expect(is_subclass_of(EstimateTool::class, WritesSite::class))->toBeFalse()
         ->and(is_subclass_of(UndoChangeTool::class, DestructiveSite::class))->toBeTrue();
+});
+
+it('marks only the tool that starts paid work as spending money', function () {
+    $marked = array_filter((new ToolProvider())->tools(), static fn (string $class): bool => is_subclass_of($class, SpendsMoney::class));
+
+    expect(array_values($marked))->toBe([StartJobTool::class]);
 });
 
 it('asks eMCP for the permission each tool needs and hints exactly the reads as read-only', function () {

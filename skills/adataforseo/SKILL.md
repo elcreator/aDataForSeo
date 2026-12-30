@@ -41,6 +41,8 @@ skill).
   `adataforseo.apply_fix`, `.create_draft`, `.start_job` and `.undo_change`
   also need write tools enabled in
   **Tools → MCP settings** plus `mcp:write`.
+- `adataforseo.start_job` buys DataForSEO requests. With an eMCP that has spend control it also
+  needs **Allow tools that spend money** in **Tools → MCP settings** and the `mcp:spend` scope.
 - Undo can delete a draft, so `.undo_change` also needs destructive tools
   enabled and `mcp:destructive` (or the site's configured destructive scope).
 - Fixes that write titles, descriptions or redirects need sSeo (`seiger/sseo`)
@@ -50,6 +52,10 @@ skill).
   undoing a draft also needs `delete_document` and access to the document.
 - Starting jobs needs `adataforseo_spend`, the queue worker and the
   `schedule:run` cron. Approvals and schedules stay on the module page.
+- When only `evo.tools.*` are listed, the connection is compact (`/mcp/compact`): the tools
+  named here are operations. `evo.tools.search` with `{"package": "adataforseo", "detail": "names"}` lists
+  them, with `{"names": ["<operation>"]}` it gives the schema; call each through the `gateway` it
+  names, with the arguments shown here.
 
 ## Instructions
 
@@ -198,6 +204,7 @@ After showing the estimate and obtaining authorization to spend:
 | Symptom | Cause | Fix |
 |---|---|---|
 | No `adataforseo.*` tools | Package missing, `adataforseo` permission missing, or `mcp.enabled` false | Install, migrate, grant the permission |
+| HTTP `403` naming `mcp:spend`, or a paid tool is not listed | Spend tools are off, or the token was issued without `mcp:spend` (no other scope includes it) | Ask the owner to turn on **Allow tools that spend money** and issue a token with `mcp:spend` |
 | HTTP `403` `tool_denied` / `scope_denied` on a write tool | Write tools disabled or token without `mcp:write` | Enable write tools; recreate the token |
 | Empty `cards` | There are no saved open findings or high-priority page gaps to show | Check the latest run in the module before concluding the site has no issues |
 | `coverage: null` | There is no completed coverage report yet | Check the current job in the module, or estimate a new coverage check if needed |

@@ -11,6 +11,8 @@ starts accept the same `options`. Drafts remain unpublished, undo refuses later
 edits, and jobs still obey budgets and the module's approval gate. Undo can delete
 drafts, so it also requires eMCP's destructive tools setting and scope.
 
+**Spending.** `adataforseo.start_job` buys DataForSEO requests. With an eMCP that has `SpendsMoney`, such a call also needs `security.enable_spend_tools` (**Allow tools that spend money**, off by default) and the `mcp:spend` scope, which no older token has: turn it on and issue a new token. An older eMCP asks for the other scopes only.
+
 With sMultisite every tool takes `site`, the key or domain of a site; without it
 the main site is meant.
 
