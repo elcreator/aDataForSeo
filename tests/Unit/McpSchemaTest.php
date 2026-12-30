@@ -71,12 +71,12 @@ it('advertises the saved reports as read-only with structured results', function
     'SERP' => [SerpTool::class, ['target']],
 ]);
 
-it('registers the mutations behind the write gate and routes them to service operations', function () {
+it('registers the mutations behind their gates and routes them to service operations', function () {
     $registered = (new ToolProvider())->tools();
 
     foreach ([ApplyFixTool::class => 'applyFix', CreateDraftTool::class => 'createDraft', StartJobTool::class => 'startJob', UndoChangeTool::class => 'undoChange'] as $class => $operation) {
         expect($registered)->toContain($class)
-            ->and(is_subclass_of($class, WritesSite::class))->toBeTrue()
+            ->and(is_subclass_of($class, WritesSite::class))->toBe($class !== StartJobTool::class)
             ->and((new ReflectionMethod($class, 'operation'))->invoke(new $class()))->toBe($operation)
             ->and(method_exists(Operations::class, $operation))->toBeTrue();
     }
@@ -88,13 +88,15 @@ it('registers the mutations behind the write gate and routes them to service ope
 it('marks only the tool that starts paid work as spending money', function () {
     $marked = array_filter((new ToolProvider())->tools(), static fn (string $class): bool => is_subclass_of($class, SpendsMoney::class));
 
-    expect(array_values($marked))->toBe([StartJobTool::class]);
+    expect(array_values($marked))->toBe([StartJobTool::class])
+        // Without eMCP's own contract the write gate stays.
+        ->and(is_subclass_of(\Elcreator\aDataForSeo\Mcp\Compat\SpendsMoney::class, WritesSite::class))->toBeTrue();
 });
 
 it('asks eMCP for the permission each tool needs and hints exactly the reads as read-only', function () {
     foreach ((new ToolProvider())->tools() as $class) {
         expect(is_subclass_of($class, RequiresPermission::class))->toBeTrue()
             ->and($class::permission())->toBe($class === StartJobTool::class ? 'adataforseo_spend' : 'adataforseo')
-            ->and(count((new ReflectionClass($class))->getAttributes(IsReadOnly::class)))->toBe(is_subclass_of($class, WritesSite::class) ? 0 : 1, $class);
+            ->and(count((new ReflectionClass($class))->getAttributes(IsReadOnly::class)))->toBe(is_subclass_of($class, WritesSite::class) || is_subclass_of($class, SpendsMoney::class) ? 0 : 1, $class);
     }
 });

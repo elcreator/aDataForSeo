@@ -38,11 +38,12 @@ skill).
   `php artisan package:installrequire elcreator/adataforseo "*"`, run
   `php artisan migrate`, and grant the role the `adataforseo` permission.
 - Listing tools requires `mcp:read` and calling tools requires `mcp:call`.
-  `adataforseo.apply_fix`, `.create_draft`, `.start_job` and `.undo_change`
+  `adataforseo.apply_fix`, `.create_draft` and `.undo_change`
   also need write tools enabled in
   **Tools → MCP settings** plus `mcp:write`.
-- `adataforseo.start_job` buys DataForSEO requests. With an eMCP that has spend control it also
-  needs **Allow tools that spend money** in **Tools → MCP settings** and the `mcp:spend` scope.
+- `adataforseo.start_job` buys DataForSEO requests and changes nothing on the site. It needs **Allow
+  tools that spend money** in **Tools → MCP settings** and the `mcp:spend` scope, no write scope; an
+  older eMCP without spend control asks for write tools and `mcp:write` instead.
 - Undo can delete a draft, so `.undo_change` also needs destructive tools
   enabled and `mcp:destructive` (or the site's configured destructive scope).
 - Fixes that write titles, descriptions or redirects need sSeo (`seiger/sseo`)
@@ -117,7 +118,7 @@ domain) to every call; without it the main site is meant. Ids belong to one site
 | `adataforseo.estimate` | read | `kind`*, `options` (object) |
 | `adataforseo.apply_fix` | write | `issue`* (id from `audit`), `fields` (object), `new_url`, `preview` |
 | `adataforseo.create_draft` | write | `target`* (id from `matrix`), `parent`, `pagetitle`, `preview` |
-| `adataforseo.start_job` | write | `kind`*, `options` (same as estimate) |
+| `adataforseo.start_job` | spend | `kind`*, `options` (same as estimate) |
 | `adataforseo.undo_change` | destructive write | `change`* (id returned by apply or draft) |
 
 `*` required.
