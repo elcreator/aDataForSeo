@@ -140,6 +140,11 @@ class aDataForSeoServiceProvider extends ServiceProvider
             return;
         }
 
+        // An eMCP from before SpendsMoney: the tools that carry it must still load.
+        if (!interface_exists('EvolutionCMS\eMCP\Contracts\SpendsMoney')) {
+            class_alias(Mcp\Compat\SpendsMoney::class, 'EvolutionCMS\eMCP\Contracts\SpendsMoney');
+        }
+
         $this->app->make($registry)->register(new Mcp\ToolProvider());
     }
 
